@@ -2020,3 +2020,113 @@ function processCatImage(img) {
   paperFinish(fctx, 88, W, H);
 
   return createHighQualityTexture(finalCanvas);
+}
+
+/* =========================================================
+ 创建纸偶猫（支持水彩图 + 无图兜底）
+ makeCat('yeye') / makeCat({ key: 'nuannuan', shadow: false })
+ ========================================================= */
+export function makeCat(keyOrOptions = {}) {
+  const opts = typeof keyOrOptions === 'string' ? { key: keyOrOptions } : keyOrOptions;
+  const key = opts.key || 'yeye';
+  const spec = CAT_SPECS[key] || CAT_SPECS.yeye;
+
+  const width = opts.width ?? spec.width ?? 1.18;
+  const height = opts.height ?? spec.height ?? 1.52;
+  const shadow = opts.shadow ?? false; // 默认关掉矩形假阴影
+  const imageUrl = opts.imageUrl ?? spec.imageUrl;
+
+  const group = new THREE.Group();
+  group.userData.catKey = key;
+  group.userData.catSpec = spec;
+
+  const fallbackTex = getCatFallbackTexture(key);
+
+  const material = new THREE.MeshStandardMaterial({
+    map: fallbackTex,
+    transparent: true,
+    alphaTest: 0.12,
+    roughness: 0.94,
+    metalness: 0,
+    side: THREE.DoubleSide,
+    depthWrite: true,
+  });
+
+  const back = new THREE.Mesh(
+    new THREE.PlaneGeometry(width * 1.035, height * 1.035),
+    new THREE.MeshStandardMaterial({
+      map: fallbackTex,
+      transparent: true,
+      alphaTest: 0.34,
+      color: '#D9C49C',
+      roughness: 1,
+      side: THREE.DoubleSide,
+    }),
+  );
+  back.position.set(0, height / 2 + 0.012, -0.025);
+  back.castShadow = false;
+  group.add(back);
+
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
+  mesh.position.set(0, height / 2 + 0.036, 0.015);
+  mesh.castShadow = true;
+  mesh.receiveShadow = false;
+  group.add(mesh);
+
+  if (shadow) {
+    const shadowMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(width * 1.15, width * 0.34),
+      new THREE.MeshBasicMaterial({
+        color: '#425037',
+        transparent: true,
+        opacity: 0.15,
+        depthWrite: false,
+      }),
+    );
+    shadowMesh.rotation.x = -Math.PI / 2;
+    shadowMesh.position.y = 0.008;
+    shadowMesh.position.z = 0.04;
+    shadowMesh.renderOrder = -1;
+    group.add(shadowMesh);
+  }
+
+  group.userData.character = {
+    mesh,
+    back,
+    width,
+    height,
+    phase: Math.random() * 10,
+    spec,
+  };
+
+  // 异步替换成真实水彩猫图（自动抠底 + 奶油纸边）
+  if (imageUrl) {
+    if (catImageCache.has(imageUrl)) {
+      const tex = catImageCache.get(imageUrl);
+      material.map = tex;
+      material.needsUpdate = true;
+      back.material.map = tex;
+      back.material.needsUpdate = true;
+    } else {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+
+      img.onload = () => {
+        const tex = processCatImage(img);
+        catImageCache.set(imageUrl, tex);
+        material.map = tex;
+        material.needsUpdate = true;
+        back.material.map = tex;
+        back.material.needsUpdate = true;
+      };
+
+      img.onerror = () => {
+        console.warn(`[characters.js] 未找到 ${imageUrl}，继续使用内置纸偶兜底。`);
+      };
+
+      img.src = imageUrl;
+    }
+  }
+
+  return group;
+}

@@ -231,13 +231,20 @@ export class BookScene {
 
   initScene() {
     this.scene = new THREE.Scene();
-    this.scene.fog = null;            // ← 去掉雾，否则背景会被压暗
+    this.scene.fog = null;
     this.scene.background = null;
 
-    // this.raycaster = new THREE.Raycaster();
-    // this.pointerNdc = new THREE.Vector2();
-    // this.pagePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(BOOK_METRICS.topY + 0.04));
-    // this.scenePlanePoint = new THREE.Vector3();
+    // 恢复射线检测
+    this.raycaster = new THREE.Raycaster();
+    this.pointerNdc = new THREE.Vector2();
+    this.pagePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(BOOK_METRICS.topY + 0.04));
+    this.scenePlanePoint = new THREE.Vector3();
+
+    // 环境反射：让 PBR 木纹、绒毯、面包靠垫有真实高光
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    this.scene.environment = envRT.texture;
+    pmrem.dispose();
   }
 
   initLights() {
