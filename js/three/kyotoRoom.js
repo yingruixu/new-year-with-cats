@@ -921,155 +921,326 @@ function createBreadCushion(maps) {
 /* =========================================================
    树形猫爬架
    ========================================================= */
-function createCatTree(barkMaps) {
+function createPlushMaps(base, highlight, shadow, seed = 1) {
+    const S = 1024;
+    const rnd = rng(seed);
+    const color = createCanvas(S, S);
+    const height = createCanvas(S, S);
+    const rough = createCanvas(S, S);
+    const c = color.getContext('2d');
+    const h = height.getContext('2d');
+    const r = rough.getContext('2d');
+
+    c.fillStyle = base;
+    c.fillRect(0, 0, S, S);
+    h.fillStyle = '#808080';
+    h.fillRect(0, 0, S, S);
+    r.fillStyle = '#F2F2F2';
+    r.fillRect(0, 0, S, S);
+
+    // Fine boucle loops and short fibers, close to the dense sherpa fabric
+    // used on the real cat tower rather than smooth plastic or painted bark.
+    for (let i = 0; i < 26000; i++) {
+        const x = rnd() * S;
+        const y = rnd() * S;
+        const len = 2.5 + rnd() * 9;
+        const angle = rnd() * Math.PI * 2;
+        const bend = (rnd() - 0.5) * 5;
+        const bright = rnd() > 0.48;
+        c.strokeStyle = bright
+            ? `rgba(${parseInt(highlight.slice(1, 3), 16)},${parseInt(highlight.slice(3, 5), 16)},${parseInt(highlight.slice(5, 7), 16)},${0.16 + rnd() * 0.24})`
+            : `rgba(${parseInt(shadow.slice(1, 3), 16)},${parseInt(shadow.slice(3, 5), 16)},${parseInt(shadow.slice(5, 7), 16)},${0.10 + rnd() * 0.20})`;
+        c.lineWidth = 0.7 + rnd() * 1.5;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(x, y);
+        c.quadraticCurveTo(
+            x + Math.cos(angle) * len * 0.55 + bend,
+            y + Math.sin(angle) * len * 0.55,
+            x + Math.cos(angle) * len,
+            y + Math.sin(angle) * len
+        );
+        c.stroke();
+
+        const v = bright ? 145 + rnd() * 62 : 65 + rnd() * 58;
+        h.strokeStyle = `rgba(${v | 0},${v | 0},${v | 0},0.35)`;
+        h.lineWidth = 0.8 + rnd() * 1.4;
+        h.beginPath();
+        h.moveTo(x, y);
+        h.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len);
+        h.stroke();
+    }
+
+    return {
+        map: makeTexture(color, { srgb: true, repeat: [2, 2] }),
+        normalMap: heightToNormalTexture(height, 0.72),
+        roughnessMap: makeTexture(rough, { srgb: false, repeat: [2, 2] }),
+    };
+}
+
+function createCatTree() {
     const group = new THREE.Group();
 
-    const barkMat = makePBR(barkMaps, {
-        roughness: 1.0,
-        normalScale: 1.35,
-        envMapIntensity: 0.45,
+    const trunkMaps = createPlushMaps('#D8CEBE', '#F5EBDD', '#AFA28F', 1201);
+    const greenMaps = createPlushMaps('#47683D', '#88A76B', '#263F29', 1202);
+
+    const trunkMat = makePBR(trunkMaps, {
+        roughness: 0.99,
+        normalScale: 0.38,
+        sheen: 0.88,
+        sheenRoughness: 0.96,
+        sheenColor: '#F2E9DA',
+        envMapIntensity: 0.16,
+    });
+    const greenMat = makePBR(greenMaps, {
+        roughness: 0.99,
+        normalScale: 0.34,
+        sheen: 0.96,
+        sheenRoughness: 0.96,
+        sheenColor: '#A4BE83',
+        envMapIntensity: 0.12,
     });
 
-    // 布艺平台/坐垫：丝绒 sheen
-    const platMat = new THREE.MeshPhysicalMaterial({
-        color: '#EBD9B6',
-        roughness: 0.88,
-        sheen: 0.6,
-        sheenRoughness: 0.7,
-        sheenColor: '#FFF2D4',
-        envMapIntensity: 0.5,
-    });
-    const cushionMat = new THREE.MeshPhysicalMaterial({
-        color: '#C97861',
-        roughness: 0.94,
-        sheen: 0.95,
-        sheenRoughness: 0.75,
-        sheenColor: '#F4B39A',
-        envMapIntensity: 0.5,
-    });
-    const ropeMat = new THREE.MeshPhysicalMaterial({
-        color: '#D9BF90',
-        roughness: 1.0,
-        sheen: 0.5,
-        sheenColor: '#FFF1D2',
-    });
-    const leafMat = new THREE.MeshPhysicalMaterial({
-        color: '#6B9560',
-        roughness: 0.85,
-        sheen: 0.4,
-        sheenColor: '#B8D8A8',
+    const darkCaveMat = new THREE.MeshBasicMaterial({
+        color: '#171713',
         side: THREE.DoubleSide,
     });
 
-    // 底座
-    const baseWood = new THREE.Mesh(new RoundedBoxGeometry(1.0, 0.075, 1.0, 3, 0.045), platMat);
-    baseWood.position.y = 0.038;
-    baseWood.receiveShadow = true;
-    group.add(baseWood);
+    // Main thick, irregularly upholstered trunk with an arched sleeping cave.
+    const trunkShape = new THREE.Shape();
+    trunkShape.moveTo(-0.46, 0.02);
+    trunkShape.quadraticCurveTo(-0.59, 0.10, -0.55, 0.42);
+    trunkShape.lineTo(-0.50, 0.90);
+    trunkShape.quadraticCurveTo(-0.59, 1.20, -0.50, 1.48);
+    trunkShape.lineTo(-0.54, 2.28);
+    trunkShape.quadraticCurveTo(-0.58, 2.68, -0.28, 2.78);
+    trunkShape.quadraticCurveTo(0, 2.86, 0.28, 2.78);
+    trunkShape.quadraticCurveTo(0.58, 2.68, 0.54, 2.28);
+    trunkShape.lineTo(0.50, 1.48);
+    trunkShape.quadraticCurveTo(0.59, 1.20, 0.50, 0.90);
+    trunkShape.lineTo(0.55, 0.42);
+    trunkShape.quadraticCurveTo(0.59, 0.10, 0.46, 0.02);
+    trunkShape.closePath();
 
-    const baseCushion = new THREE.Mesh(new RoundedBoxGeometry(1.1, 0.13, 1.1, 4, 0.075), cushionMat);
-    baseCushion.position.y = 0.085;
-    baseCushion.castShadow = true;
-    baseCushion.receiveShadow = true;
-    group.add(baseCushion);
+    const caveHole = new THREE.Path();
+    caveHole.moveTo(-0.31, 0.78);
+    caveHole.lineTo(-0.31, 1.37);
+    caveHole.bezierCurveTo(-0.31, 1.72, -0.18, 1.93, 0, 1.95);
+    caveHole.bezierCurveTo(0.18, 1.93, 0.31, 1.72, 0.31, 1.37);
+    caveHole.lineTo(0.31, 0.78);
+    caveHole.quadraticCurveTo(0, 0.70, -0.31, 0.78);
+    caveHole.closePath();
+    trunkShape.holes.push(caveHole);
 
-    // 主树干
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 2.05, 18, 8), barkMat);
-    trunk.position.y = 1.12;
+    const trunkGeometry = new THREE.ExtrudeGeometry(trunkShape, {
+        depth: 0.96,
+        bevelEnabled: true,
+        bevelThickness: 0.055,
+        bevelSize: 0.045,
+        bevelSegments: 4,
+        curveSegments: 24,
+    });
+    trunkGeometry.translate(0, 0, -0.48);
+    const trunk = new THREE.Mesh(trunkGeometry, trunkMat);
     trunk.castShadow = true;
     trunk.receiveShadow = true;
     group.add(trunk);
 
-    // 麻绳缠绕
-    const ringGeo = new THREE.TorusGeometry(0.178, 0.02, 8, 20);
-    for (let i = 0; i < 11; i++) {
-        const ring = new THREE.Mesh(ringGeo, ropeMat);
-        ring.rotation.x = Math.PI / 2;
-        ring.position.y = 0.68 + i * 0.08;
-        ring.castShadow = true;
-        group.add(ring);
+    // A dark back wall gives the opening real depth instead of a flat painted oval.
+    const caveShape = new THREE.Shape();
+    caveShape.moveTo(-0.295, 0.80);
+    caveShape.lineTo(-0.295, 1.37);
+    caveShape.bezierCurveTo(-0.295, 1.70, -0.17, 1.89, 0, 1.91);
+    caveShape.bezierCurveTo(0.17, 1.89, 0.295, 1.70, 0.295, 1.37);
+    caveShape.lineTo(0.295, 0.80);
+    caveShape.quadraticCurveTo(0, 0.73, -0.295, 0.80);
+    caveShape.closePath();
+    const caveBack = new THREE.Mesh(new THREE.ShapeGeometry(caveShape, 24), darkCaveMat);
+    caveBack.position.z = -0.435;
+    group.add(caveBack);
+
+    // Soft green plush platforms: one long top perch and two offset ledges.
+    function addPlatform({ name, width, depth, x, y, z, tuftCount }) {
+        const platform = new THREE.Group();
+        platform.name = name;
+
+        const base = new THREE.Mesh(
+            new RoundedBoxGeometry(width, 0.27, depth, 6, 0.13),
+            greenMat
+        );
+        base.position.y = y;
+        base.castShadow = true;
+        base.receiveShadow = true;
+        platform.add(base);
+
+        const cushion = new THREE.Mesh(
+            new RoundedBoxGeometry(width - 0.07, 0.10, depth - 0.07, 6, 0.12),
+            greenMat
+        );
+        const topY = y + 0.185;
+        cushion.position.y = topY;
+        cushion.castShadow = true;
+        cushion.receiveShadow = true;
+        platform.add(cushion);
+
+        // Individually shaded fibers soften the silhouette of the carpeted pads.
+        const fiberGeometry = new THREE.ConeGeometry(0.5, 1, 3, 1);
+        const fiberMaterial = new THREE.MeshStandardMaterial({
+            color: '#FFFFFF',
+            roughness: 1,
+            metalness: 0,
+            vertexColors: true,
+        });
+        const fibers = new THREE.InstancedMesh(fiberGeometry, fiberMaterial, tuftCount);
+        fibers.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+        const dummy = new THREE.Object3D();
+        const up = new THREE.Vector3(0, 1, 0);
+        const direction = new THREE.Vector3();
+        const rnd = rng(name.length * 731 + Math.round(width * 100));
+        const palette = ['#335533', '#41663B', '#537B46', '#638B52', '#789A61', '#91AA72'].map(c => new THREE.Color(c));
+
+        for (let i = 0; i < tuftCount; i++) {
+            const px = (rnd() - 0.5) * (width - 0.12);
+            const pz = (rnd() - 0.5) * (depth - 0.12);
+            const height = 0.018 + rnd() * 0.025;
+            direction.set((rnd() - 0.5) * 0.22, 1, (rnd() - 0.5) * 0.22).normalize();
+            dummy.position.set(px, topY + 0.05 + height * 0.5, pz);
+            dummy.quaternion.setFromUnitVectors(up, direction);
+            const fibreWidth = 0.0024 + rnd() * 0.0022;
+            dummy.scale.set(fibreWidth, height, fibreWidth);
+            dummy.updateMatrix();
+            fibers.setMatrixAt(i, dummy.matrix);
+            fibers.setColorAt(i, palette[Math.floor(rnd() * palette.length)]);
+        }
+        fibers.instanceMatrix.needsUpdate = true;
+        if (fibers.instanceColor) fibers.instanceColor.needsUpdate = true;
+        fibers.castShadow = false;
+        fibers.receiveShadow = false;
+        platform.add(fibers);
+
+        platform.position.set(x, 0, z);
+        group.add(platform);
+        return { platform, surfaceY: topY + 0.05 };
     }
 
-    // 分枝平台
-    function addBranch(len, y, rotZ, rotY, platR) {
-        const branch = new THREE.Group();
-        const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.1, len, 12), barkMat);
-        limb.position.y = len / 2;
-        limb.castShadow = true;
-        branch.add(limb);
-
-        const plat = new THREE.Mesh(new THREE.CylinderGeometry(platR, platR * 0.95, 0.07, 26), platMat);
-        plat.position.y = len;
-        plat.castShadow = true;
-        plat.receiveShadow = true;
-        branch.add(plat);
-
-        const pad = new THREE.Mesh(new THREE.CylinderGeometry(platR * 0.84, platR * 0.88, 0.045, 26), cushionMat);
-        pad.position.y = len + 0.052;
-        pad.castShadow = true;
-        branch.add(pad);
-
-        branch.position.y = y;
-        branch.rotation.z = rotZ;
-        branch.rotation.y = rotY;
-        return branch;
+    // A plush diagonal arm supports the two side platforms.
+    function addSoftSupport(from, to, radiusTop, radiusBottom) {
+        const a = new THREE.Vector3(...from);
+        const b = new THREE.Vector3(...to);
+        const direction = new THREE.Vector3().subVectors(b, a);
+        const length = direction.length();
+        const support = new THREE.Mesh(
+            new THREE.CylinderGeometry(radiusTop, radiusBottom, length, 18, 5),
+            trunkMat
+        );
+        support.position.copy(a).add(b).multiplyScalar(0.5);
+        support.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+        support.castShadow = true;
+        support.receiveShadow = true;
+        group.add(support);
     }
 
-    group.add(addBranch(0.84, 1.4, 0.82, 0.3, 0.36));
-    group.add(addBranch(0.76, 1.68, -0.72, 2.5, 0.32));
-    group.add(addBranch(0.66, 1.24, 0.95, 4.2, 0.29));
+    addSoftSupport([-0.28, 0.92, 0.02], [-0.78, 1.33, 0.18], 0.15, 0.20);
+    addSoftSupport([0.27, 0.76, 0.00], [0.74, 0.76, 0.18], 0.16, 0.20);
 
-    // 顶平台
-    const topPlat = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.4, 0.07, 26), platMat);
-    topPlat.position.y = 2.2;
-    topPlat.castShadow = true;
-    group.add(topPlat);
+    const top = addPlatform({
+        name: 'top-long-green-perch',
+        width: 2.95,
+        depth: 0.82,
+        x: 0,
+        y: 2.61,
+        z: 0.02,
+        tuftCount: 1900,
+    });
+    const left = addPlatform({
+        name: 'left-middle-green-perch',
+        width: 1.42,
+        depth: 0.94,
+        x: -0.82,
+        y: 1.32,
+        z: 0.20,
+        tuftCount: 850,
+    });
+    const right = addPlatform({
+        name: 'right-lower-green-perch',
+        width: 1.48,
+        depth: 0.98,
+        x: 0.80,
+        y: 0.72,
+        z: 0.23,
+        tuftCount: 900,
+    });
 
-    const topPad = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.045, 26), cushionMat);
-    topPad.position.y = 2.26;
-    group.add(topPad);
+    // Short, soft fibers on the front of the trunk recreate the dense fleece.
+    const trunkFiberGeometry = new THREE.ConeGeometry(0.5, 1, 3, 1);
+    const trunkFiberMaterial = new THREE.MeshStandardMaterial({
+        color: '#FFFFFF',
+        roughness: 1,
+        vertexColors: true,
+    });
+    const fiberCount = 5200;
+    const trunkFibers = new THREE.InstancedMesh(trunkFiberGeometry, trunkFiberMaterial, fiberCount);
+    trunkFibers.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    const dummy = new THREE.Object3D();
+    const up = new THREE.Vector3(0, 1, 0);
+    const rnd = rng(1203);
+    const furPalette = ['#AFA28F', '#C6BBAA', '#D8CEBE', '#E7DDCE', '#F4EBDD'].map(c => new THREE.Color(c));
+    let placed = 0;
 
-    // 小绒球/叶
-    const rnd = rng(909);
-    for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * Math.PI * 2 + rnd() * 0.3;
-        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.078, 10, 8), leafMat);
-        leaf.scale.set(1, 0.55, 1.6);
-        leaf.position.set(Math.cos(a) * 0.33, 2.33 + (i % 2) * 0.07, Math.sin(a) * 0.33);
-        leaf.rotation.y = a;
-        leaf.castShadow = true;
-        group.add(leaf);
+    while (placed < fiberCount) {
+        const x = (rnd() - 0.5) * 0.96;
+        const y = 0.12 + rnd() * 2.58;
+        const absX = Math.abs(x);
+        const inArch = y > 0.77 && y < 1.96 && (
+            y < 1.37 ? absX < 0.325 :
+            absX < 0.325 * Math.sqrt(Math.max(0, 1 - Math.pow((y - 1.37) / 0.59, 2)))
+        );
+        if (inArch) continue;
+
+        // Keep the fibers on the visible front face and inside the curved silhouette.
+        const edge = 0.49 + 0.055 * Math.sin((y / 2.86) * Math.PI);
+        if (absX > edge) continue;
+
+        const height = 0.014 + rnd() * 0.018;
+        const direction = new THREE.Vector3((rnd() - 0.5) * 0.18, (rnd() - 0.5) * 0.12, 1).normalize();
+        dummy.position.set(x, y, 0.485).addScaledVector(direction, height * 0.5);
+        dummy.quaternion.setFromUnitVectors(up, direction);
+        const width = 0.0018 + rnd() * 0.0018;
+        dummy.scale.set(width, height, width);
+        dummy.updateMatrix();
+        trunkFibers.setMatrixAt(placed, dummy.matrix);
+        const tint = furPalette[Math.floor(rnd() * furPalette.length)].clone();
+        tint.multiplyScalar(0.92 + rnd() * 0.14);
+        trunkFibers.setColorAt(placed, tint);
+        placed++;
     }
+    trunkFibers.instanceMatrix.needsUpdate = true;
+    if (trunkFibers.instanceColor) trunkFibers.instanceColor.needsUpdate = true;
+    trunkFibers.castShadow = false;
+    trunkFibers.receiveShadow = false;
+    group.add(trunkFibers);
 
-    // 挂球
-    const string = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.009, 0.009, 0.4, 6),
-        new THREE.MeshBasicMaterial({ color: '#6D5237' })
-    );
-    string.position.set(0.5, 1.9, 0.2);
-    group.add(string);
+    addSoftShadow(group, 3.5, 2.3, 0.34, 0.012);
 
-    const ball = new THREE.Mesh(
-        new THREE.SphereGeometry(0.115, 16, 12),
-        new THREE.MeshPhysicalMaterial({
-            color: '#E6856D',
-            roughness: 0.9,
-            sheen: 0.8,
-            sheenColor: '#FFC4B0',
-        })
-    );
-    ball.position.set(0.5, 1.65, 0.2);
-    ball.castShadow = true;
-    group.add(ball);
-    group.userData.hangingBall = ball;
-
-    addSoftShadow(group, 1.8, 1.8, 0.36, 0.01);
-
+    group.userData = {
+        trunk,
+        caveBack,
+        topPlatform: top.platform,
+        leftPlatform: left.platform,
+        rightPlatform: right.platform,
+        catPerchHeights: {
+            top: top.surfaceY,
+            left: left.surfaceY,
+            right: right.surfaceY,
+        },
+    };
     return group;
 }
 
 /* =========================================================
    障子墙 + 卷轴
+   =========================================================
+
    ========================================================= */
 function createBackWall(wallMaps) {
     const group = new THREE.Group();
@@ -1335,7 +1506,6 @@ export function createKyotoRoom() {
     const tatamiMaps = createTatamiMaps();
     const rugMaps = createGreenRugMaps();
     const breadMaps = createBreadMaps();
-    const barkMaps = createBarkMaps();
 
     /* 2. Photo-matched timber flooring across the full scene */
     const floorMat = new THREE.MeshStandardMaterial({
@@ -1402,8 +1572,8 @@ export function createKyotoRoom() {
     bread.scale.setScalar(1.16);
     room.add(bread);
 
-    /* 8. 树形猫爬架：左前 */
-    const catTree = createCatTree(barkMaps);
+    /* 8. 绒布猫爬架：左前，拱形猫洞 + 绿色绒面平台 */
+    const catTree = createCatTree();
     catTree.position.set(-2.65, 0.01, 1.0);
     catTree.rotation.y = 0.42;
     catTree.scale.setScalar(1.08);
