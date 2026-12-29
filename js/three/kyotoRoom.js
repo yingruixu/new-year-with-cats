@@ -1304,7 +1304,7 @@ function createTeaCorner(floorWoodMaps) {
         new THREE.MeshStandardMaterial({
             color: '#FFF3D2',
             emissive: new THREE.Color('#FFB95C'),
-            emissiveIntensity: 2.2,
+            emissiveIntensity: 0.28,
             roughness: 0.9,
             transparent: true,
             opacity: 0.94,
@@ -1313,7 +1313,7 @@ function createTeaCorner(floorWoodMaps) {
     lampPaper.position.y = 0.2;
     lamp.add(lampPaper);
 
-    const lampGlow = new THREE.PointLight('#FFC574', 2.4, 3.4, 2);
+    const lampGlow = new THREE.PointLight('#FFC574', 0.28, 2.1, 2);
     lampGlow.position.set(0, 0.36, 0);
     lamp.add(lampGlow);
 
@@ -1335,16 +1335,15 @@ export function createKyotoRoom() {
     const tatamiMaps = createTatamiMaps();
     const rugMaps = createGreenRugMaps();
     const breadMaps = createBreadMaps();
-    const wallMaps = createWallMaps();
     const barkMaps = createBarkMaps();
 
     /* 2. 木地板：清漆微反射 */
     const floorMat = makePBR(floorMaps, {
-        roughness: 0.82,
-        normalScale: 0.62,
-        clearcoat: 0.16,
-        clearcoatRoughness: 0.42,
-        envMapIntensity: 0.95,
+        roughness: 0.9,
+        normalScale: 0.48,
+        clearcoat: 0.035,
+        clearcoatRoughness: 0.78,
+        envMapIntensity: 0.42,
     });
 
     // 2K scanned wood PBR maps: color, OpenGL normal and roughness.
@@ -1354,58 +1353,28 @@ export function createKyotoRoom() {
         normalScale: 0.62,
     });
 
+    // A thin timber sheet rests directly over the open book pages.
+    // The surrounding paper margins remain visible as part of the pop-up book.
+    const floorBaseMat = new THREE.MeshStandardMaterial({
+        color: '#755033',
+        map: floorMaps.map,
+        roughness: 0.92,
+        metalness: 0,
+    });
+    const floorBase = new THREE.Mesh(
+        new RoundedBoxGeometry(ROOM_W + 0.08, 0.045, ROOM_D + 0.08, 3, 0.045),
+        floorBaseMat
+    );
+    floorBase.position.y = -0.022;
+    floorBase.receiveShadow = true;
+    floorBase.castShadow = false;
+    room.add(floorBase);
+
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_D), floorMat);
     floor.rotation.x = -Math.PI / 2;
+    floor.position.y = 0.002;
     floor.receiveShadow = true;
     room.add(floor);
-
-    /* 3. 微缩箱庭深木底台 + 金边 */
-    const plinthMat = new THREE.MeshPhysicalMaterial({
-        color: '#4F321C',
-        roughness: 0.72,
-        clearcoat: 0.3,
-        clearcoatRoughness: 0.35,
-        envMapIntensity: 0.8,
-    });
-    const plinth = new THREE.Mesh(
-        new RoundedBoxGeometry(ROOM_W + 0.32, 0.24, ROOM_D + 0.32, 5, 0.085),
-        plinthMat
-    );
-    plinth.position.y = -0.12;
-    plinth.receiveShadow = true;
-    plinth.castShadow = true;
-    room.add(plinth);
-
-    const goldTrim = new THREE.Mesh(
-        new RoundedBoxGeometry(ROOM_W + 0.2, 0.025, ROOM_D + 0.2, 2, 0.025),
-        new THREE.MeshPhysicalMaterial({
-            color: '#C89A54',
-            roughness: 0.38,
-            metalness: 0.55,
-            clearcoat: 0.4,
-            envMapIntensity: 1.2,
-        })
-    );
-    goldTrim.position.y = 0.008;
-    room.add(goldTrim);
-
-    /* 4. 后墙 / 左墙 */
-    const backWall = createBackWall(wallMaps);
-    backWall.position.z = -ROOM_D / 2 + 0.08;
-    room.add(backWall);
-
-    const leftWallMat = makePBR(wallMaps, {
-        roughness: 1.0,
-        normalScale: 0.4,
-        envMapIntensity: 0.35,
-    });
-    const leftWall = new THREE.Mesh(
-        new THREE.BoxGeometry(0.15, WALL_H, ROOM_D),
-        leftWallMat
-    );
-    leftWall.position.set(-ROOM_W / 2 + 0.075, WALL_H / 2, 0);
-    leftWall.receiveShadow = true;
-    room.add(leftWall);
 
     /* 5. 榻榻米：左后 */
     const tatami = createTatami(tatamiMaps, 2.45, 1.75);
@@ -1437,104 +1406,14 @@ export function createKyotoRoom() {
     tea.scale.setScalar(0.88);
     room.add(tea);
 
-    /* 10. 窗光精灵 + 斜射体积光 */
-    const glowC = createCanvas(256, 256);
-    const gg = glowC.getContext('2d');
-    const grd = gg.createRadialGradient(128, 128, 8, 128, 128, 124);
-    grd.addColorStop(0, 'rgba(255,234,172,.9)');
-    grd.addColorStop(0.42, 'rgba(255,198,110,.32)');
-    grd.addColorStop(1, 'rgba(255,170,70,0)');
-    gg.fillStyle = grd;
-    gg.fillRect(0, 0, 256, 256);
-
-    const windowGlow = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-            map: makeTexture(glowC, { srgb: true }),
-            transparent: true,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
-            opacity: 0.75,
-        })
-    );
-    windowGlow.position.set(1.3, 1.56, -ROOM_D / 2 + 0.36);
-    windowGlow.scale.set(4.0, 2.9, 1);
-    room.add(windowGlow);
-
-    // 斜射光束
-    const beamC = createCanvas(256, 512);
-    const bg = beamC.getContext('2d');
-    const beamGrad = bg.createLinearGradient(0, 0, 256, 512);
-    beamGrad.addColorStop(0, 'rgba(255,226,160,.46)');
-    beamGrad.addColorStop(0.55, 'rgba(255,206,128,.14)');
-    beamGrad.addColorStop(1, 'rgba(255,190,100,0)');
-    bg.fillStyle = beamGrad;
-    bg.beginPath();
-    bg.moveTo(42, 0);
-    bg.lineTo(214, 0);
-    bg.lineTo(256, 512);
-    bg.lineTo(0, 512);
-    bg.closePath();
-    bg.fill();
-
-    const beam = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.1, 3.3),
-        new THREE.MeshBasicMaterial({
-            map: makeTexture(beamC, { srgb: true }),
-            transparent: true,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
-            opacity: 0.5,
-            side: THREE.DoubleSide,
-        })
-    );
-    beam.position.set(0.82, 1.45, -1.1);
-    beam.rotation.set(-0.95, 0.18, -0.24);
-    room.add(beam);
-
-    /* 11. 空气微尘 */
-    const dustCount = 42;
-    const dustGeo = new THREE.BufferGeometry();
-    const dustPos = new Float32Array(dustCount * 3);
-    const dustSeed = [];
-    const rnd = rng(1001);
-    for (let i = 0; i < dustCount; i++) {
-        dustPos[i * 3] = (rnd() - 0.5) * ROOM_W * 0.8;
-        dustPos[i * 3 + 1] = 0.45 + rnd() * 2.3;
-        dustPos[i * 3 + 2] = (rnd() - 0.5) * ROOM_D * 0.7;
-        dustSeed.push({ phase: rnd() * Math.PI * 2, speed: 0.25 + rnd() * 0.4 });
-    }
-    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
-    const dust = new THREE.Points(
-        dustGeo,
-        new THREE.PointsMaterial({
-            color: 0xffe6b8,
-            size: 0.04,
-            transparent: true,
-            opacity: 0.55,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
-        })
-    );
-    room.add(dust);
-
-    /* 12. 把 RectAreaLight 窗光也带上（由 BookScene 初始化 Uniforms） */
-    const windowLight = new THREE.RectAreaLight('#FFD8A0', 5.5, 2.7, 1.9);
-    windowLight.position.set(1.3, 1.42, -ROOM_D / 2 + 0.28);
-    windowLight.lookAt(0.5, 0.6, 0.8);
-    room.add(windowLight);
-
     room.userData = {
         floor,
+        floorBase,
         tatami,
         rug,
         bread,
         catTree,
         tea,
-        windowGlow,
-        beam,
-        dust,
-        dustSeed,
-        windowLight,
     };
 
     return room;
@@ -1553,24 +1432,5 @@ export function updateKyotoRoom(room, elapsed) {
         ball.position.z = 0.2 + Math.cos(elapsed * 1.25) * 0.028;
     }
 
-    if (ud.windowGlow) {
-        const s = 1 + Math.sin(elapsed * 1.25) * 0.03;
-        ud.windowGlow.scale.set(4.0 * s, 2.9 * s, 1);
-    }
 
-    if (ud.windowLight) {
-        ud.windowLight.intensity = 5.3 + Math.sin(elapsed * 1.1) * 0.35;
-    }
-
-    if (ud.dust) {
-        const pos = ud.dust.geometry.attributes.position;
-        for (let i = 0; i < pos.count; i++) {
-            const seed = ud.dustSeed[i];
-            const y = pos.getY(i) + Math.sin(elapsed * seed.speed + seed.phase) * 0.0008;
-            pos.setY(i, Math.max(0.3, Math.min(2.6, y)));
-            const x = pos.getX(i) + Math.cos(elapsed * 0.22 + seed.phase) * 0.0005;
-            pos.setX(i, x);
-        }
-        pos.needsUpdate = true;
-    }
 }
