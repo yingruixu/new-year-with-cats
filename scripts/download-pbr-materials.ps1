@@ -34,11 +34,10 @@ function Install-AmbientCgMaterial {
 }
 
 try {
-    Install-AmbientCgMaterial -AssetId "WoodFloor070"
     Install-AmbientCgMaterial -AssetId "Fabric033"
 
     Write-Host ""
-    Write-Host "PBR maps installed in assets/materials."
+    Write-Host "Rug PBR maps installed in assets/materials."
     Write-Host "Commit these JPG files to GitHub so GitHub Pages can serve them."
 }
 finally {
