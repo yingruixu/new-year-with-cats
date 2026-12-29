@@ -41,7 +41,7 @@ class CameraRig {
   constructor(camera) {
 
     this.camera = camera;
-    this.baseTarget = new THREE.Vector3(0.2, 1.18, 0);
+    this.baseTarget = new THREE.Vector3(0.2, 0.8, 0);
     this.baseRadius = 11.7;
     this.basePhi = 0.89;
     this.baseYaw = 0.025;
@@ -60,17 +60,17 @@ class CameraRig {
 
   setLayout(width) {
     if (width < 720) {
-      this.baseTarget.set(0, 1.03, -0.02);
+      this.baseTarget.set(0, 0.78, -0.02);
       this.baseRadius = 13.45;
       this.basePhi = 0.94;
       this.baseYaw = 0;
     } else if (width < 1024) {
-      this.baseTarget.set(0, 1.16, 0.06);
+      this.baseTarget.set(0, 0.84, 0.06);
       this.baseRadius = 12.15;
       this.basePhi = 0.965;
       this.baseYaw = 0.01;
     } else {
-      this.baseTarget.set(0, 1.05, 0.15);
+      this.baseTarget.set(0, 0.8, 0.15);
       this.baseRadius = 12.3;
       this.basePhi = 0.96;
       this.baseYaw = 0;
@@ -322,7 +322,7 @@ export class BookScene {
   }
 
   initBookAndChapters() {
-    this.book = new PaperBook({ chapters: this.data, stamps: [...this.stamps] });
+    this.book = new PaperBook({ chapters: this.data, stamps: [...this.stamps], showBook: false });
     this.scene.add(this.book.group);
 
     const ctx = {
@@ -338,6 +338,7 @@ export class BookScene {
     this.chapters = CHAPTER_CLASSES.map((Cls, index) => {
       const chapter = new Cls(this.data[index], index, ctx);
       chapter.init();
+      chapter.group.position.y = 0;
       chapter.group.visible = false;
       this.book.group.add(chapter.group);
       return chapter;
@@ -898,6 +899,7 @@ export class BookScene {
   }
 
   getPageHit(clientX, clientY) {
+    if (!this.book.hasPages) return null;
     this.raycaster.setFromCamera(this.getPointerNdc(clientX, clientY), this.camera);
     const pages = [this.book.leftPage, this.book.rightPage];
     const hits = this.raycaster.intersectObjects(pages, false);
@@ -908,7 +910,7 @@ export class BookScene {
   getLocalPagePoint(clientX, clientY) {
     this.raycaster.setFromCamera(this.getPointerNdc(clientX, clientY), this.camera);
     const world = new THREE.Vector3();
-    const bookTopY = this.book.group.position.y + BOOK_METRICS.topY;
+    const bookTopY = this.book.group.position.y + (this.book.hasPages ? BOOK_METRICS.topY : 0.002);
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -bookTopY);
     if (!this.raycaster.ray.intersectPlane(plane, world)) return null;
     this.book.group.updateMatrixWorld(true);
