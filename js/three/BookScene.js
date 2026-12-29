@@ -321,6 +321,7 @@ export class BookScene {
     this.scene.add(this.book.group);
 
     const ctx = {
+      isBookless: !this.book.hasPages,
       sound: this.createSoundProxy(),
       isCompleted: (id) => this.stamps.has(id),
       toast: (message) => this.callbacks.onToast(message),
