@@ -17,6 +17,12 @@ export class BaseChapter {
   setFold(amount) {
     const a = Math.max(0, Math.min(1, amount));
     this._fold = a;
+    if (this.ctx?.isBookless) {
+      this.group.position.y = 0;
+      this.group.scale.y = 1;
+      this.group.visible = a < 0.98;
+      return;
+    }
     this.group.position.y = 0.585 - a * 0.55;
     this.group.scale.y = Math.max(0.02, 1 - a * 0.97);
     this.group.visible = a < 0.98;
