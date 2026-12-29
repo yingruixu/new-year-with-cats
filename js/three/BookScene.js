@@ -11,7 +11,6 @@ import {
   makeDeskTexture,
   makePaperMaterial,
   makeMesh,
-  contactShadow,
   makeStar,
 } from './lib.js';
 
@@ -312,10 +311,6 @@ export class BookScene {
     keepsake.add(leafStem);
     this.scene.add(keepsake);
     this.keepsake = keepsake;
-
-    const bookShadow = contactShadow(14, 10, 0.38);
-    bookShadow.position.set(0, 0.002, 0.3);
-    this.scene.add(bookShadow);
 
     this.desk.visible = false;
     this.keepsake.visible = false;
