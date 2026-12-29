@@ -1100,8 +1100,7 @@ function createCatTree() {
     );
     group.add(trunk);
 
-    // Rounded lower roots blend the wide base into the floor. They are covered
-    // with the same cream fleece; no wood, rope or sisal is exposed.
+    // Rounded lower roots blend the broad foot into the floor under the same fleece.
     const rootLeft = makeTaperedTube(
         [
             [-0.76, 0.48, -0.04],
@@ -1175,8 +1174,7 @@ function createCatTree() {
     );
     group.add(innerLeft, innerRight);
 
-    // Deep longitudinal folds on the front face: low rounded ridges in the
-    // fleece, blended in rather than decorative ropes or exposed branches.
+    // Soft longitudinal fleece folds add the irregular vertical drape of the reference.
     const foldCurves = [
         [[-0.73, 0.20, 0.39], [-0.76, 0.64, 0.43], [-0.70, 1.10, 0.45], [-0.57, 1.60, 0.42]],
         [[-0.52, 0.12, 0.49], [-0.50, 0.68, 0.47], [-0.42, 1.20, 0.43], [-0.30, 1.70, 0.39]],
