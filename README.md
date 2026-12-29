@@ -39,4 +39,4 @@ The Kyoto room now supports scanned 2K PBR maps for the wooden floor and green r
 .\scripts\download-pbr-materials.ps1
 ```
 
-Commit the six downloaded JPG maps in `assets/materials/` to make them available on GitHub Pages. See [assets/materials/README.md](assets/materials/README.md) for the exact filenames and asset sources.
+The photo-derived floor texture is included in `assets/materials/wood-floor-reference.svg`. Only the optional green-rug PBR maps need to be downloaded; see [assets/materials/README.md](assets/materials/README.md) for instructions.
