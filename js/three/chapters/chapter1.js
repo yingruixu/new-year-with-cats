@@ -18,22 +18,14 @@ export class LanternGateChapter extends BaseChapter {
     this.group.add(room);
     this.room = room;
 
-    // Positions are transformed with the tower's own rotation and scale.
-    // A charcoal cat rests near the left end of the long top perch; the cream cat
-    // sits on the lower-right green cushion, matching the supplied reference.
-    const towerOrigin = { x: -3.25, z: -2.35, rotation: -0.04, scale: 0.92 };
-    const towerPoint = (x, z) => ({
-      x: towerOrigin.x + towerOrigin.scale * (Math.cos(towerOrigin.rotation) * x + Math.sin(towerOrigin.rotation) * z),
-      z: towerOrigin.z + towerOrigin.scale * (-Math.sin(towerOrigin.rotation) * x + Math.cos(towerOrigin.rotation) * z),
-    });
-    const topCat = towerPoint(-0.48, 0.05);
-    const lowerCat = towerPoint(1.00, 0.31);
+    // Keep all five paper-cut cats on the room floor/rug; the cat tower itself
+    // is shown as a standalone piece of furniture, with no cat sitting on it.
     const layout = [
-      { key: 'xiaodeng', ...topCat, y: 0.01 + towerOrigin.scale * 2.56, rotY: towerOrigin.rotation, scale: 0.50 },
-      { key: 'yeye', x: 1.28, z: 0.46, y: 0.075, rotY: -0.2, scale: 0.66 },
+      { key: 'xiaodeng', x: -0.10, z: 1.20, y: 0.075, rotY: 0.06, scale: 0.62 },
       { key: 'nuannuan', x: 1.84, z: -0.82, y: 0.025, rotY: -0.28, scale: 0.56 },
+      { key: 'yeye', x: 1.28, z: 0.46, y: 0.075, rotY: -0.2, scale: 0.66 },
       { key: 'tuantuan', x: -1.68, z: -0.46, y: 0.115, rotY: 0.24, scale: 0.54 },
-      { key: 'huahua', ...lowerCat, y: 0.01 + towerOrigin.scale * 0.81, rotY: towerOrigin.rotation, scale: 0.52 },
+      { key: 'huahua', x: -0.92, z: 0.28, y: 0.075, rotY: -0.12, scale: 0.58 },
     ];
 
     CAT_ORDER.forEach((key, i) => {
