@@ -1203,7 +1203,7 @@ function createCatTree() {
 
         const height = 0.014 + rnd() * 0.018;
         const direction = new THREE.Vector3((rnd() - 0.5) * 0.18, (rnd() - 0.5) * 0.12, 1).normalize();
-        dummy.position.set(x, y, 0.485).addScaledVector(direction, height * 0.5);
+        dummy.position.set(x, y, 0.535).addScaledVector(direction, height * 0.5);
         dummy.quaternion.setFromUnitVectors(up, direction);
         const width = 0.0018 + rnd() * 0.0018;
         dummy.scale.set(width, height, width);
