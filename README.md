@@ -30,3 +30,13 @@ Optional music: place an MP3 at `assets/audio/bgm.mp3`.
 - `assets/backgrounds/`: editable illustrated SVG scene backgrounds
 
 The cinematic treatment is atmospheric rather than photorealistic: it combines illustrated backgrounds, restrained film lighting, depth, warm highlights and paper-like card styling. Replace the SVG background files with your own artwork at the same paths if you later create custom painted scene plates.
+
+## Photorealistic Kyoto floor and rug
+
+The Kyoto room now supports scanned 2K PBR maps for the wooden floor and green rug, plus instanced 3D pile fibers. To install the optional CC0 maps on Windows, run:
+
+```powershell
+.\scripts\download-pbr-materials.ps1
+```
+
+Commit the six downloaded JPG maps in `assets/materials/` to make them available on GitHub Pages. See [assets/materials/README.md](assets/materials/README.md) for the exact filenames and asset sources.

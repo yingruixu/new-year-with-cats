@@ -217,9 +217,13 @@ function createWoodFloorMaps() {
         hg.fillRect(rnd() * W, rnd() * H, 1.6, 1.2);
     }
 
+    const normalMap = heightToNormalTexture(heightC, 1.7);
+    // Keep fallback normal detail aligned with the color and roughness maps.
+    normalMap.repeat.set(1.5, 1.5);
+
     return {
         map: makeTexture(colorC, { srgb: true, repeat: [1.5, 1.5] }),
-        normalMap: heightToNormalTexture(heightC, 1.7),
+        normalMap,
         roughnessMap: makeTexture(roughC, { srgb: false, repeat: [1.5, 1.5] }),
     };
 }
@@ -572,6 +576,57 @@ function makePBR({ map, normalMap, roughnessMap }, opts = {}) {
 }
 
 /* =========================================================
+   加载真实扫描 PBR 材质
+   将 ambientCG 的 JPG 贴图放入 assets/materials/
+   缺少贴图时保留上方程序化纹理作为兜底。
+   ========================================================= */
+const scannedTextureLoader = new THREE.TextureLoader();
+
+function configureScannedTexture(texture, { srgb = false, repeat = [1, 1], anisotropy = 8 } = {}) {
+    texture.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(repeat[0], repeat[1]);
+    texture.generateMipmaps = true;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.anisotropy = anisotropy;
+    texture.needsUpdate = true;
+    return texture;
+}
+
+function attachScannedPBR(material, prefix, {
+    repeat = [1, 1],
+    anisotropy = 8,
+    normalScale = 0.85,
+} = {}) {
+    const basePath = `./assets/materials/${prefix}`;
+    const maps = [
+        { suffix: '_Color.jpg', property: 'map', srgb: true },
+        { suffix: '_NormalGL.jpg', property: 'normalMap', srgb: false },
+        { suffix: '_Roughness.jpg', property: 'roughnessMap', srgb: false },
+    ];
+
+    maps.forEach(({ suffix, property, srgb }) => {
+        scannedTextureLoader.load(
+            basePath + suffix,
+            (texture) => {
+                configureScannedTexture(texture, { srgb, repeat, anisotropy });
+                material[property] = texture;
+                if (property === 'normalMap') {
+                    material.normalScale.setScalar(normalScale);
+                }
+                material.needsUpdate = true;
+            },
+            undefined,
+            () => {
+                // Missing local maps are expected until the user installs the optional CC0 texture packs.
+            },
+        );
+    });
+}
+
+/* =========================================================
    榻榻米
    ========================================================= */
 function createTatami(maps, w = 2.6, d = 1.85) {
@@ -634,71 +689,134 @@ function createGreenRug(maps, radius = 1.38) {
 
     const rugMat = makePBR(maps, {
         roughness: 1.0,
-        normalScale: 1.45,
+        normalScale: 1.05,
         sheen: 1.0,
         sheenRoughness: 0.72,
         sheenColor: '#A9DA8E',
         envMapIntensity: 0.55,
         transparent: true,
-        alphaTest: 0.22,
+        alphaTest: 0.16,
         side: THREE.DoubleSide,
     });
 
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(radius, 72), rugMat);
-    disc.rotation.x = -Math.PI / 2;
-    disc.position.y = 0.038;
-    disc.receiveShadow = true;
-    group.add(disc);
+    // Real scanned woven-green carpet maps replace the procedural fallback when installed.
+    attachScannedPBR(rugMat, 'Fabric033_2K-JPG', {
+        repeat: [1, 1],
+        anisotropy: 8,
+        normalScale: 0.72,
+    });
 
-    // 厚底绒
+    // Thick textile backing. The visible top is raised slightly above the backing.
     const baseMat = new THREE.MeshPhysicalMaterial({
         color: '#3D6B3E',
         roughness: 1,
-        sheen: 0.6,
+        sheen: 0.72,
         sheenColor: '#6FA566',
         envMapIntensity: 0.4,
     });
     const base = new THREE.Mesh(
-        new THREE.CylinderGeometry(radius * 0.97, radius * 0.985, 0.042, 64),
+        new THREE.CylinderGeometry(radius * 0.97, radius * 0.985, 0.046, 96),
         baseMat
     );
-    base.position.y = 0.021;
+    base.position.y = 0.023;
     base.receiveShadow = true;
+    base.castShadow = true;
     group.add(base);
 
-    // 边缘绒毛簇
-    const tuftGeo = new THREE.SphereGeometry(0.05, 8, 6);
-    const tuftMat = new THREE.MeshPhysicalMaterial({
-        color: '#5E9A55',
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(radius, 112), rugMat);
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = 0.047;
+    disc.receiveShadow = true;
+    group.add(disc);
+
+    // Narrow woven binding around the perimeter, visible between the pile and the backing.
+    const bindingMat = new THREE.MeshPhysicalMaterial({
+        color: '#315B35',
+        roughness: 0.94,
+        sheen: 0.55,
+        sheenColor: '#79A96A',
+    });
+    const binding = new THREE.Mesh(
+        new THREE.TorusGeometry(radius * 0.973, 0.017, 8, 128),
+        bindingMat
+    );
+    binding.rotation.x = Math.PI / 2;
+    binding.position.y = 0.043;
+    binding.castShadow = true;
+    group.add(binding);
+
+    // Instanced tapered fibers create real silhouette and parallax instead of a flat painted circle.
+    // Fewer strands on touch devices keep the scene responsive.
+    const isCoarsePointer = typeof window !== 'undefined'
+        && window.matchMedia?.('(pointer: coarse)').matches;
+    const fiberCount = isCoarsePointer ? 7200 : 18000;
+    const fiberGeometry = new THREE.ConeGeometry(0.5, 1, 4, 1);
+    const fiberMaterial = new THREE.MeshPhysicalMaterial({
+        color: '#FFFFFF',
         roughness: 1,
-        sheen: 0.9,
-        sheenRoughness: 0.8,
-        sheenColor: '#9FD28A',
-        envMapIntensity: 0.4,
+        metalness: 0,
+        sheen: 0.95,
+        sheenRoughness: 0.84,
+        sheenColor: '#A6D18C',
+        vertexColors: true,
     });
 
-    const count = 120;
-    const tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, count);
+    const fibers = new THREE.InstancedMesh(fiberGeometry, fiberMaterial, fiberCount);
+    fibers.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    fibers.castShadow = false;
+    fibers.receiveShadow = false;
+    fibers.frustumCulled = true;
+
     const dummy = new THREE.Object3D();
+    const up = new THREE.Vector3(0, 1, 0);
+    const direction = new THREE.Vector3();
+    const basePosition = new THREE.Vector3();
     const rnd = rng(707);
-    for (let i = 0; i < count; i++) {
-        const a = (i / count) * Math.PI * 2 + (rnd() - 0.5) * 0.06;
-        const rr = radius * (0.95 + rnd() * 0.04);
-        dummy.position.set(
-            Math.cos(a) * rr,
-            0.05 + rnd() * 0.018,
-            Math.sin(a) * rr
-        );
-        const s = 0.65 + rnd() * 0.8;
-        dummy.scale.set(s, 0.45 + rnd() * 0.35, s);
+    const palette = [
+        new THREE.Color('#3F713E'),
+        new THREE.Color('#4D8246'),
+        new THREE.Color('#5C9650'),
+        new THREE.Color('#6AA45A'),
+        new THREE.Color('#78AD65'),
+        new THREE.Color('#8ABB72'),
+    ];
+
+    for (let i = 0; i < fiberCount; i++) {
+        const angle = rnd() * Math.PI * 2;
+        const radial = Math.sqrt(rnd()) * radius * 0.982;
+        const x = Math.cos(angle) * radial;
+        const z = Math.sin(angle) * radial;
+        const height = 0.026 + rnd() * 0.038;
+        const lean = 0.12 + rnd() * 0.42;
+
+        direction.set(
+            (rnd() - 0.5) * lean,
+            1,
+            (rnd() - 0.5) * lean
+        ).normalize();
+
+        basePosition.set(x, 0.048, z);
+        dummy.position.copy(basePosition).addScaledVector(direction, height * 0.5);
+        dummy.quaternion.setFromUnitVectors(up, direction);
+
+        const width = 0.0042 + rnd() * 0.0032;
+        dummy.scale.set(width, height, width);
         dummy.updateMatrix();
-        tufts.setMatrixAt(i, dummy.matrix);
+        fibers.setMatrixAt(i, dummy.matrix);
+
+        const tint = palette[Math.floor(rnd() * palette.length)].clone();
+        tint.multiplyScalar(0.88 + rnd() * 0.22);
+        fibers.setColorAt(i, tint);
     }
-    tufts.instanceMatrix.needsUpdate = true;
-    group.add(tufts);
 
-    addSoftShadow(group, radius * 2.25, radius * 2.25, 0.35, 0.012);
+    fibers.instanceMatrix.needsUpdate = true;
+    if (fibers.instanceColor) fibers.instanceColor.needsUpdate = true;
+    group.add(fibers);
 
+    addSoftShadow(group, radius * 2.25, radius * 2.25, 0.32, 0.012);
+
+    group.userData.fibers = fibers;
+    group.userData.fiberCount = fiberCount;
     return group;
 }
 
@@ -1222,12 +1340,20 @@ export function createKyotoRoom() {
 
     /* 2. 木地板：清漆微反射 */
     const floorMat = makePBR(floorMaps, {
-        roughness: 1.0,
-        normalScale: 0.75,
-        clearcoat: 0.42,
-        clearcoatRoughness: 0.28,
-        envMapIntensity: 1.0,
+        roughness: 0.82,
+        normalScale: 0.62,
+        clearcoat: 0.16,
+        clearcoatRoughness: 0.42,
+        envMapIntensity: 0.95,
     });
+
+    // 2K scanned wood PBR maps: color, OpenGL normal and roughness.
+    attachScannedPBR(floorMat, 'WoodFloor070_2K-JPG', {
+        repeat: [2.35, 1.5],
+        anisotropy: 8,
+        normalScale: 0.62,
+    });
+
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_D), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
