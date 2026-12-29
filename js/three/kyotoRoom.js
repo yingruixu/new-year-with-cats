@@ -985,132 +985,178 @@ function createCatTree() {
 
     const trunkMaps = createPlushMaps('#D6CCBD', '#F1E9DC', '#B7A997', 1201);
     const greenMaps = createPlushMaps('#47663C', '#78945D', '#304A2C', 1202);
-    const sisalMaps = createPlushMaps('#94603A', '#B77B4D', '#684127', 1203);
+    const sisalMaps = createPlushMaps('#8F5B38', '#B47A50', '#684127', 1203);
 
     const trunkMat = makePBR(trunkMaps, {
         roughness: 1,
-        normalScale: 0.46,
-        sheen: 0.88,
-        sheenRoughness: 0.98,
+        normalScale: 0.44,
+        sheen: 0.9,
+        sheenRoughness: 1,
         sheenColor: '#F3EADD',
-        envMapIntensity: 0.12,
+        envMapIntensity: 0.1,
     });
     const greenMat = makePBR(greenMaps, {
         roughness: 1,
-        normalScale: 0.42,
-        sheen: 0.92,
-        sheenRoughness: 0.98,
+        normalScale: 0.4,
+        sheen: 0.94,
+        sheenRoughness: 1,
         sheenColor: '#A3B985',
-        envMapIntensity: 0.10,
+        envMapIntensity: 0.08,
     });
     const sisalMat = makePBR(sisalMaps, {
         roughness: 1,
-        normalScale: 0.55,
-        sheen: 0.32,
-        sheenRoughness: 1,
-        envMapIntensity: 0.08,
+        normalScale: 0.6,
+        sheen: 0.25,
+        envMapIntensity: 0.06,
     });
 
-    // Organic upholstered trunk: wider near the foot, gently leaning and
-    // narrowing around the cave instead of a rectangular vertical slab.
-    const trunkShape = new THREE.Shape();
-    trunkShape.moveTo(-0.54, 0.04);
-    trunkShape.bezierCurveTo(-0.78, 0.10, -0.84, 0.40, -0.70, 0.70);
-    trunkShape.bezierCurveTo(-0.57, 0.98, -0.70, 1.22, -0.77, 1.52);
-    trunkShape.bezierCurveTo(-0.84, 1.86, -0.68, 2.15, -0.63, 2.47);
-    trunkShape.bezierCurveTo(-0.62, 2.76, -0.42, 2.92, -0.16, 2.95);
-    trunkShape.bezierCurveTo(0.14, 3.00, 0.48, 2.88, 0.59, 2.61);
-    trunkShape.bezierCurveTo(0.69, 2.34, 0.55, 2.07, 0.63, 1.78);
-    trunkShape.bezierCurveTo(0.73, 1.46, 0.62, 1.15, 0.68, 0.84);
-    trunkShape.bezierCurveTo(0.74, 0.54, 0.72, 0.19, 0.47, 0.07);
-    trunkShape.bezierCurveTo(0.19, -0.04, -0.30, -0.04, -0.54, 0.04);
-    trunkShape.closePath();
+    // Variable-radius, fully volumetric fleece branches. Unlike the previous
+    // extruded silhouette, the tower now has round front/back depth and organic
+    // changes in thickness all around its arched sleeping opening.
+    function makeTaperedTube(points, radii, material, tubularSegments = 72, radialSegments = 28) {
+        const curve = new THREE.CatmullRomCurve3(
+            points.map((p) => new THREE.Vector3(p[0], p[1], p[2])),
+            false,
+            'centripetal'
+        );
+        const frames = curve.computeFrenetFrames(tubularSegments, false);
+        const positions = [];
+        const normals = [];
+        const uvs = [];
+        const indices = [];
+        const getRadius = (t) => {
+            const f = t * (radii.length - 1);
+            const i = Math.min(radii.length - 2, Math.floor(f));
+            const a = f - i;
+            return THREE.MathUtils.lerp(radii[i], radii[i + 1], a);
+        };
 
-    // A true arch-shaped opening. The path winds opposite to the outer
-    // contour so ExtrudeGeometry cuts the cave rather than filling it.
-    const caveHole = new THREE.Path();
-    caveHole.moveTo(-0.34, 1.18);
-    caveHole.quadraticCurveTo(0, 1.10, 0.34, 1.18);
-    caveHole.lineTo(0.34, 1.58);
-    caveHole.bezierCurveTo(0.34, 1.89, 0.18, 2.08, 0, 2.08);
-    caveHole.bezierCurveTo(-0.18, 2.08, -0.34, 1.89, -0.34, 1.58);
-    caveHole.lineTo(-0.34, 1.18);
-    caveHole.closePath();
-    trunkShape.holes.push(caveHole);
+        for (let i = 0; i <= tubularSegments; i++) {
+            const t = i / tubularSegments;
+            const center = curve.getPointAt(t);
+            const radius = getRadius(t);
+            for (let j = 0; j <= radialSegments; j++) {
+                const v = j / radialSegments;
+                const angle = v * Math.PI * 2;
+                const normal = frames.normals[i].clone().multiplyScalar(Math.cos(angle))
+                    .addScaledVector(frames.binormals[i], Math.sin(angle))
+                    .normalize();
+                const vertex = center.clone().addScaledVector(normal, radius);
+                positions.push(vertex.x, vertex.y, vertex.z);
+                normals.push(normal.x, normal.y, normal.z);
+                uvs.push(t * 2.2, v * 2.2);
+            }
+        }
 
-    const trunkGeometry = new THREE.ExtrudeGeometry(trunkShape, {
-        depth: 1.02,
-        bevelEnabled: true,
-        bevelThickness: 0.085,
-        bevelSize: 0.075,
-        bevelSegments: 7,
-        curveSegments: 32,
-    });
-    trunkGeometry.translate(0, 0, -0.51);
-    const trunk = new THREE.Mesh(trunkGeometry, trunkMat);
-    trunk.castShadow = true;
-    trunk.receiveShadow = true;
-    group.add(trunk);
+        for (let i = 0; i < tubularSegments; i++) {
+            for (let j = 0; j < radialSegments; j++) {
+                const a = i * (radialSegments + 1) + j;
+                const b = a + radialSegments + 1;
+                indices.push(a, b, a + 1, b, b + 1, a + 1);
+            }
+        }
 
-    // Recessed dark cave interior, set behind the opening.
-    const caveInsideShape = new THREE.Shape();
-    caveInsideShape.moveTo(-0.30, 1.22);
-    caveInsideShape.quadraticCurveTo(0, 1.15, 0.30, 1.22);
-    caveInsideShape.lineTo(0.30, 1.57);
-    caveInsideShape.bezierCurveTo(0.30, 1.85, 0.15, 2.02, 0, 2.02);
-    caveInsideShape.bezierCurveTo(-0.15, 2.02, -0.30, 1.85, -0.30, 1.57);
-    caveInsideShape.closePath();
-    const caveBack = new THREE.Mesh(
-        new THREE.ShapeGeometry(caveInsideShape, 32),
-        new THREE.MeshBasicMaterial({ color: '#171612', side: THREE.DoubleSide })
-    );
-    caveBack.position.z = -0.495;
-    group.add(caveBack);
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+        geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geometry.setIndex(indices);
+        geometry.computeBoundingSphere();
 
-    // Fleece-covered inner arch rim. It follows the opening's curve instead
-    // of outlining it with a hard trim.
-    const archCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.34, 1.20, 0.555),
-        new THREE.Vector3(-0.34, 1.58, 0.555),
-        new THREE.Vector3(-0.27, 1.88, 0.555),
-        new THREE.Vector3(0, 2.08, 0.555),
-        new THREE.Vector3(0.27, 1.88, 0.555),
-        new THREE.Vector3(0.34, 1.58, 0.555),
-        new THREE.Vector3(0.34, 1.20, 0.555),
-    ]);
-    const archRim = new THREE.Mesh(
-        new THREE.TubeGeometry(archCurve, 36, 0.055, 12, false),
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        return mesh;
+    }
+
+    // Main trunk is a single rounded, rising arch, not a flat cut-out board:
+    // its thick curved shoulders wrap the cave and taper into the floor.
+    const trunkArch = makeTaperedTube(
+        [
+            [-0.80, 0.08, 0.00],
+            [-0.84, 0.50, 0.00],
+            [-0.83, 1.02, 0.015],
+            [-0.78, 1.48, 0.03],
+            [-0.62, 1.98, 0.045],
+            [-0.30, 2.34, 0.06],
+            [0.08, 2.43, 0.055],
+            [0.44, 2.28, 0.04],
+            [0.70, 1.94, 0.02],
+            [0.82, 1.48, 0.00],
+            [0.84, 0.98, -0.015],
+            [0.80, 0.48, -0.02],
+            [0.69, 0.08, -0.02],
+        ],
+        [0.34, 0.39, 0.43, 0.44, 0.42, 0.40, 0.42, 0.44, 0.43, 0.42, 0.40, 0.37, 0.33],
         trunkMat
     );
-    archRim.castShadow = true;
-    group.add(archRim);
+    group.add(trunkArch);
 
-    // A dark-brown sisal-covered scratching column peeks from behind the
-    // lower left side, as in the supplied real tower.
+    // Soft rounded feet widen the base so the tower grows out of the floor.
+    const leftFoot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.43, 28, 20),
+        trunkMat
+    );
+    leftFoot.scale.set(1.02, 0.68, 1.18);
+    leftFoot.position.set(-0.78, 0.23, 0.00);
+    leftFoot.castShadow = true;
+    group.add(leftFoot);
+
+    const rightFoot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 28, 20),
+        trunkMat
+    );
+    rightFoot.scale.set(1.0, 0.66, 1.18);
+    rightFoot.position.set(0.69, 0.23, -0.02);
+    rightFoot.castShadow = true;
+    group.add(rightFoot);
+
+    // Deep, shadowed sleeping cave. The opening is left empty by the arch;
+    // a recessed back surface gives it believable depth.
+    const caveBackShape = new THREE.Shape();
+    caveBackShape.moveTo(-0.43, 0.40);
+    caveBackShape.lineTo(0.43, 0.40);
+    caveBackShape.lineTo(0.43, 1.47);
+    caveBackShape.bezierCurveTo(0.43, 1.92, 0.19, 2.10, 0.00, 2.10);
+    caveBackShape.bezierCurveTo(-0.19, 2.10, -0.43, 1.92, -0.43, 1.47);
+    caveBackShape.closePath();
+    const caveBack = new THREE.Mesh(
+        new THREE.ShapeGeometry(caveBackShape, 32),
+        new THREE.MeshBasicMaterial({ color: '#171612', side: THREE.DoubleSide })
+    );
+    caveBack.position.set(0, 0, -0.40);
+    group.add(caveBack);
+
+    // Small inner fleece returns create the tunnel thickness on both sides.
+    const innerLeft = makeTaperedTube(
+        [[-0.43, 0.48, -0.34], [-0.44, 1.02, -0.31], [-0.43, 1.48, -0.25], [-0.30, 1.90, -0.18]],
+        [0.10, 0.105, 0.09, 0.075],
+        trunkMat, 30, 16
+    );
+    const innerRight = makeTaperedTube(
+        [[0.43, 0.48, -0.34], [0.44, 1.02, -0.31], [0.43, 1.48, -0.25], [0.30, 1.90, -0.18]],
+        [0.10, 0.105, 0.09, 0.075],
+        trunkMat, 30, 16
+    );
+    group.add(innerLeft, innerRight);
+
+    // A short brown sisal scratching post is visible behind the lower trunk,
+    // similar to the small darker section in the real reference.
     const sisal = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.34, 0.39, 1.12, 28, 4),
+        new THREE.CylinderGeometry(0.31, 0.36, 0.94, 32, 4),
         sisalMat
     );
-    sisal.position.set(-0.66, 0.58, -0.48);
+    sisal.position.set(-0.93, 0.49, -0.43);
     sisal.castShadow = true;
     sisal.receiveShadow = true;
     group.add(sisal);
 
-    const sisalTop = new THREE.Mesh(
-        new THREE.SphereGeometry(0.35, 24, 16),
-        sisalMat
-    );
-    sisalTop.scale.y = 0.32;
-    sisalTop.position.set(-0.66, 1.14, -0.48);
-    group.add(sisalTop);
-
-    // Rounded, padded green shelves. One long top perch spans the tower;
-    // the two lower cushions are offset to opposite sides.
+    // Thick rounded cushions, with no stacked hard-looking cap.
     function addPlatform({ name, width, depth, x, y, z }) {
         const platform = new THREE.Group();
         platform.name = name;
         const body = new THREE.Mesh(
-            new RoundedBoxGeometry(width, 0.34, depth, 8, Math.min(0.17, depth * 0.22)),
+            new RoundedBoxGeometry(width, 0.34, depth, 10, 0.16),
             greenMat
         );
         body.position.y = y;
@@ -1118,74 +1164,57 @@ function createCatTree() {
         body.receiveShadow = true;
         platform.add(body);
 
-        // A subtle raised cushion crown gives the shelf a stuffed, soft top.
-        const crown = new THREE.Mesh(
-            new RoundedBoxGeometry(width - 0.09, 0.075, depth - 0.09, 8, 0.035),
-            greenMat
-        );
-        crown.position.y = y + 0.19;
-        crown.castShadow = true;
-        crown.receiveShadow = true;
-        platform.add(crown);
-
+        // Low soft pile is represented by the texture, keeping the silhouette smooth.
         platform.position.set(x, 0, z);
         group.add(platform);
-        return { platform, surfaceY: y + 0.2275 };
+        return { platform, surfaceY: y + 0.17 };
     }
 
-    // Thick fleece branches blend into the trunk and support the lower pads.
-    function addRoot(points, radius) {
-        const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
-        const root = new THREE.Mesh(
-            new THREE.TubeGeometry(curve, 32, radius, 16, false),
-            trunkMat
-        );
-        root.castShadow = true;
-        root.receiveShadow = true;
-        group.add(root);
-    }
-    addRoot([
-        [-0.38, 0.96, 0.18],
-        [-0.58, 1.12, 0.24],
-        [-0.91, 1.28, 0.28],
-        [-1.12, 1.34, 0.29],
-    ], 0.18);
-    addRoot([
-        [0.36, 0.76, 0.18],
-        [0.63, 0.82, 0.24],
-        [0.92, 0.73, 0.28],
-        [1.12, 0.68, 0.30],
-    ], 0.18);
-
+    // The top perch projects to the right of the trunk; the other two cushions
+    // are offset to opposite sides just like the reference cat tower.
     const top = addPlatform({
         name: 'long-upper-green-pillow',
-        width: 3.55,
+        width: 3.05,
         depth: 0.88,
-        x: 0,
-        y: 2.56,
+        x: 0.62,
+        y: 2.39,
         z: 0.05,
     });
     const left = addPlatform({
         name: 'left-middle-green-pillow',
-        width: 1.62,
-        depth: 1.02,
-        x: -1.00,
-        y: 1.25,
+        width: 1.48,
+        depth: 0.98,
+        x: -1.10,
+        y: 1.22,
         z: 0.28,
     });
     const right = addPlatform({
         name: 'right-lower-green-pillow',
-        width: 1.72,
-        depth: 1.04,
-        x: 0.98,
-        y: 0.66,
-        z: 0.30,
+        width: 1.58,
+        depth: 1.00,
+        x: 1.00,
+        y: 0.64,
+        z: 0.31,
     });
 
-    addSoftShadow(group, 3.95, 2.55, 0.30, 0.012);
+    // Curved padded stems visibly connect each cushion back into the trunk.
+    const leftStem = makeTaperedTube(
+        [[-0.60, 0.84, 0.00], [-0.85, 1.03, 0.06], [-1.12, 1.17, 0.14], [-1.20, 1.22, 0.20]],
+        [0.24, 0.21, 0.17, 0.13],
+        trunkMat, 28, 18
+    );
+    const rightStem = makeTaperedTube(
+        [[0.52, 0.82, 0.02], [0.76, 0.76, 0.09], [1.00, 0.68, 0.18], [1.14, 0.64, 0.22]],
+        [0.22, 0.20, 0.17, 0.12],
+        trunkMat, 28, 18
+    );
+    group.add(leftStem, rightStem);
+
+    // Soft contact shadow follows the footprint without a large rectangular base.
+    addSoftShadow(group, 3.9, 2.45, 0.28, 0.012);
 
     group.userData = {
-        trunk,
+        trunk: trunkArch,
         caveBack,
         topPlatform: top.platform,
         leftPlatform: left.platform,
@@ -1537,9 +1566,9 @@ export function createKyotoRoom() {
 
     /* 8. 绒布猫爬架：左前，拱形猫洞 + 绿色绒面平台 */
     const catTree = createCatTree();
-    catTree.position.set(-2.65, 0.01, 1.0);
-    catTree.rotation.y = 0.42;
-    catTree.scale.setScalar(1.08);
+    catTree.position.set(-3.25, 0.01, -2.35);
+    catTree.rotation.y = -0.04;
+    catTree.scale.setScalar(0.92);
     room.add(catTree);
 
     /* 9. 茶桌 + 暖灯：榻榻米上 */
