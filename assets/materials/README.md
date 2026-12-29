@@ -1,13 +1,14 @@
-# Kyoto room PBR materials
+# Scene material assets
 
-The room loads the following optional ambientCG CC0 texture maps from this directory:
+The wooden floor uses `wood-floor-reference.svg`, a texture sampled from the user's room photo. It is loaded automatically and does not need a separate download.
 
-| Material | Asset | Maps expected by Three.js |
+The green rug uses the following optional ambientCG CC0 maps:
+
+| Material | Asset | Files |
 |---|---|---|
-| Wooden floor | [Wood Floor 070](https://ambientcg.com/view?id=WoodFloor070) | `WoodFloor070_2K-JPG_Color.jpg`, `WoodFloor070_2K-JPG_NormalGL.jpg`, `WoodFloor070_2K-JPG_Roughness.jpg` |
 | Green woven rug | [Fabric 033](https://ambientcg.com/view?id=Fabric033) | `Fabric033_2K-JPG_Color.jpg`, `Fabric033_2K-JPG_NormalGL.jpg`, `Fabric033_2K-JPG_Roughness.jpg` |
 
-## Install on Windows
+## Install the rug material on Windows
 
 From the repository root, run:
 
@@ -15,8 +16,6 @@ From the repository root, run:
 .\scripts\download-pbr-materials.ps1
 ```
 
-The script downloads the 2K JPG archives, extracts only the three maps used by the scene, and copies them here.
+The script downloads and installs only the three maps used by the rug. The floor texture is already in this directory.
 
-**Important:** the Three.js scene has procedural fallback maps, so it still renders before these files are installed. To publish the improved scanned materials on GitHub Pages, commit the six downloaded JPG files in this directory.
-
-ambientCG publishes these assets under CC0. The scene uses the Color map as sRGB and the NormalGL/Roughness maps as non-color data.
+The scene also keeps procedural fallback maps, so it can render if the optional rug maps are absent. ambientCG publishes Fabric 033 under CC0. The Color map is loaded as sRGB; NormalGL and Roughness are loaded as non-color data.
