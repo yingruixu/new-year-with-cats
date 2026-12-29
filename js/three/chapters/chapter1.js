@@ -18,19 +18,18 @@ export class LanternGateChapter extends BaseChapter {
     this.group.add(room);
     this.room = room;
 
-    // 五只猫位置（局部坐标基于 room 未缩放前尺寸）
-    // 绿毯中心约在 (0.72, 0.36)，半径 1.36
+    // 坐标基于完整地板场景；两只猫分别停在猫爬架的上层和右下层平台。
     const layout = [
-      // 小灯：绿毯左侧，对应照片白橘猫
-      { key: 'xiaodeng', x: -0.02, z: 0.68, y: 0.075, rotY: 0.08, scale: 0.62 },
-      // 夜夜：绿毯右侧，对应照片蓝灰猫团睡
+      // 小灯：猫爬架顶部的长绿色软垫
+      { key: 'xiaodeng', x: -3.42, z: 1.08, y: 2.91, rotY: 0.02, scale: 0.50 },
+      // 夜夜：绿毯右侧
       { key: 'yeye', x: 1.28, z: 0.46, y: 0.075, rotY: -0.2, scale: 0.66 },
       // 暖暖：面包靠垫前
       { key: 'nuannuan', x: 1.84, z: -0.82, y: 0.025, rotY: -0.28, scale: 0.56 },
       // 团团：榻榻米茶桌边
       { key: 'tuantuan', x: -1.68, z: -0.46, y: 0.115, rotY: 0.24, scale: 0.54 },
-      // 花花：猫爬架下
-      { key: 'huahua', x: -1.98, z: 1.18, y: 0.02, rotY: 0.42, scale: 0.58 },
+      // 花花：猫爬架右下层绿色平台
+      { key: 'huahua', x: -1.78, z: 1.48, y: 1.09, rotY: 0.08, scale: 0.52 },
     ];
 
     CAT_ORDER.forEach((key, i) => {
