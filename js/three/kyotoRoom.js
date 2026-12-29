@@ -982,230 +982,177 @@ function createPlushMaps(base, highlight, shadow, seed = 1) {
 
 function createCatTree() {
     const group = new THREE.Group();
-    group.name = 'PlushTreeCatTower';
+    group.name = 'PlushCylindricalTreeHoleTower';
 
-    const trunkMaps = createPlushMaps('#D6CABB', '#F2E9DC', '#AFA18E', 1301);
-    const greenMaps = createPlushMaps('#3D6336', '#7C9B5D', '#263F29', 1302);
+    const trunkMaps = createPlushMaps('#D8CEBF', '#F4EBDD', '#B1A390', 1401);
+    const greenMaps = createPlushMaps('#42683A', '#7F9D60', '#2D482B', 1402);
 
     const trunkMat = makePBR(trunkMaps, {
         roughness: 1,
-        normalScale: 0.48,
-        sheen: 0.94,
+        normalScale: 0.40,
+        sheen: 0.92,
         sheenRoughness: 1,
         sheenColor: '#F4EBDD',
         envMapIntensity: 0.08,
     });
     const greenMat = makePBR(greenMaps, {
         roughness: 1,
-        normalScale: 0.43,
-        sheen: 0.98,
+        normalScale: 0.38,
+        sheen: 0.96,
         sheenRoughness: 1,
         sheenColor: '#A9C18A',
         envMapIntensity: 0.06,
     });
 
-    // Variable-radius, twisted fleece tubes. A low-frequency radius wave runs
-    // along the tube to form broad natural fabric folds rather than sharp fur.
-    function makeTaperedTube(points, radii, material, {
-        tubularSegments = 88,
-        radialSegments = 36,
-        pleat = 0.045,
-        twist = 0.85,
-    } = {}) {
-        const curve = new THREE.CatmullRomCurve3(
-            points.map((p) => new THREE.Vector3(p[0], p[1], p[2])),
-            false,
-            'centripetal'
-        );
-        const frames = curve.computeFrenetFrames(tubularSegments, false);
-        const positions = [];
-        const normals = [];
-        const uvs = [];
-        const indices = [];
+    // The central support is ONE upright, rounded cylinder. Its radius is
+    // broad at the floor and gradually tightens through the middle.
+    // Gentle vertical radius waves read as fleece folds, not separate branches.
+    const trunkHeight = 2.66;
+    const radialSegments = 144;
+    const heightSegments = 112;
+    const radiusProfile = [
+        [0.00, 0.70],
+        [0.12, 0.76],
+        [0.38, 0.70],
+        [0.72, 0.62],
+        [1.05, 0.58],
+        [1.42, 0.57],
+        [1.80, 0.59],
+        [2.18, 0.63],
+        [2.48, 0.64],
+        [2.66, 0.61],
+    ];
 
-        const radiusAt = (t) => {
-            const f = t * (radii.length - 1);
-            const i = Math.min(radii.length - 2, Math.floor(f));
-            return THREE.MathUtils.lerp(radii[i], radii[i + 1], f - i);
-        };
-
-        for (let i = 0; i <= tubularSegments; i++) {
-            const t = i / tubularSegments;
-            const center = curve.getPointAt(t);
-            const baseRadius = radiusAt(t);
-            const twistAngle = t * twist + Math.sin(t * Math.PI * 2.4) * 0.035;
-
-            for (let j = 0; j <= radialSegments; j++) {
-                const v = j / radialSegments;
-                const angle = v * Math.PI * 2 + twistAngle;
-                const pleatWave =
-                    Math.sin(angle * 8 + t * 1.1) * 0.62 +
-                    Math.sin(angle * 13 - t * 1.8) * 0.22 +
-                    Math.sin(angle * 5 + t * 3.1) * 0.16;
-                const radius = baseRadius * (1 + pleat * pleatWave);
-                const normal = frames.normals[i].clone().multiplyScalar(Math.cos(angle))
-                    .addScaledVector(frames.binormals[i], Math.sin(angle))
-                    .normalize();
-                const vertex = center.clone().addScaledVector(normal, radius);
-                positions.push(vertex.x, vertex.y, vertex.z);
-                normals.push(normal.x, normal.y, normal.z);
-                uvs.push(t * 2.4, v * 2.4);
+    function radiusAtY(y) {
+        for (let i = 0; i < radiusProfile.length - 1; i++) {
+            const [y0, r0] = radiusProfile[i];
+            const [y1, r1] = radiusProfile[i + 1];
+            if (y <= y1) {
+                const t = (y - y0) / (y1 - y0);
+                const smooth = t * t * (3 - 2 * t);
+                return THREE.MathUtils.lerp(r0, r1, smooth);
             }
         }
-
-        for (let i = 0; i < tubularSegments; i++) {
-            for (let j = 0; j < radialSegments; j++) {
-                const a = i * (radialSegments + 1) + j;
-                const b = a + radialSegments + 1;
-                indices.push(a, b, a + 1, b, b + 1, a + 1);
-            }
-        }
-
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-        geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-        geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-        geometry.setIndex(indices);
-        geometry.computeBoundingSphere();
-
-        const mesh = new THREE.Mesh(geometry, material);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        return mesh;
+        return radiusProfile[radiusProfile.length - 1][1];
     }
 
-    // Main tree-hole trunk: thick at the floor, tapering inward through the
-    // middle, twisting over the arch, then broadening slightly near the crown.
-    // Its front/back thickness is real geometry, not a flat extruded silhouette.
-    const trunk = makeTaperedTube(
-        [
-            [-0.80, 0.08, 0.03],
-            [-0.88, 0.34, 0.02],
-            [-0.83, 0.76, 0.02],
-            [-0.78, 1.12, 0.04],
-            [-0.72, 1.49, 0.08],
-            [-0.54, 1.86, 0.10],
-            [-0.22, 2.18, 0.07],
-            [0.12, 2.28, 0.02],
-            [0.43, 2.12, -0.03],
-            [0.66, 1.82, -0.07],
-            [0.77, 1.43, -0.09],
-            [0.81, 1.02, -0.08],
-            [0.80, 0.58, -0.08],
-            [0.70, 0.12, -0.06],
-        ],
-        [0.56, 0.55, 0.49, 0.44, 0.405, 0.39, 0.39, 0.40, 0.415, 0.43, 0.45, 0.49, 0.54, 0.57],
-        trunkMat,
-        { tubularSegments: 112, radialSegments: 48, pleat: 0.052, twist: 1.15 }
-    );
+    function archHalfWidth(y) {
+        const springY = 1.08;
+        const archHeight = 0.48;
+        if (y < 0.56 || y > springY + archHeight) return 0;
+        if (y <= springY) return 0.385;
+        const t = (y - springY) / archHeight;
+        return 0.385 * Math.sqrt(Math.max(0, 1 - t * t));
+    }
+
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+    for (let iy = 0; iy <= heightSegments; iy++) {
+        const y = trunkHeight * iy / heightSegments;
+        const baseRadius = radiusAtY(y);
+        for (let j = 0; j <= radialSegments; j++) {
+            const angle = (j / radialSegments) * Math.PI * 2;
+            const verticalFold =
+                Math.sin(angle * 9 + y * 0.35) * 0.014 +
+                Math.sin(angle * 15 - y * 0.22) * 0.005;
+            const r = baseRadius * (1 + verticalFold);
+            positions.push(
+                r * Math.sin(angle),
+                y,
+                r * Math.cos(angle)
+            );
+            uvs.push(j / radialSegments * 5.5, iy / heightSegments * 3.6);
+        }
+    }
+
+    // Remove only the front-facing surface cells inside the arch silhouette.
+    // The result is an actual opening cut into the cylindrical wall.
+    for (let iy = 0; iy < heightSegments; iy++) {
+        const yMid = trunkHeight * (iy + 0.5) / heightSegments;
+        const openingWidth = archHalfWidth(yMid);
+        for (let j = 0; j < radialSegments; j++) {
+            const theta = ((j + 0.5) / radialSegments) * Math.PI * 2;
+            const xMid = radiusAtY(yMid) * Math.sin(theta);
+            const isFront = Math.cos(theta) > 0.68;
+            const inOpening = isFront && openingWidth > 0 && Math.abs(xMid) < openingWidth;
+            if (inOpening) continue;
+
+            const a = iy * (radialSegments + 1) + j;
+            const b = a + radialSegments + 1;
+            indices.push(a, a + 1, b, b, a + 1, b + 1);
+        }
+    }
+
+    const trunkGeometry = new THREE.BufferGeometry();
+    trunkGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    trunkGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    trunkGeometry.setIndex(indices);
+    trunkGeometry.computeVertexNormals();
+    trunkGeometry.computeBoundingSphere();
+
+    const trunk = new THREE.Mesh(trunkGeometry, trunkMat);
+    trunk.castShadow = true;
+    trunk.receiveShadow = true;
     group.add(trunk);
 
-    // Rounded lower roots blend the broad foot into the floor under the same fleece.
-    const rootLeft = makeTaperedTube(
-        [
-            [-0.76, 0.48, -0.04],
-            [-0.93, 0.32, -0.03],
-            [-1.15, 0.16, -0.02],
-            [-1.36, 0.09, -0.01],
-        ],
-        [0.30, 0.26, 0.17, 0.06],
-        trunkMat,
-        { tubularSegments: 36, radialSegments: 24, pleat: 0.035, twist: 0.25 }
+    // Rounded caps keep the cylinder plush at its foot and at the crown.
+    const baseCap = new THREE.Mesh(
+        new THREE.SphereGeometry(1, 40, 24),
+        trunkMat
     );
-    const rootRight = makeTaperedTube(
-        [
-            [0.72, 0.44, -0.08],
-            [0.89, 0.28, -0.09],
-            [1.08, 0.15, -0.10],
-            [1.27, 0.09, -0.10],
-        ],
-        [0.29, 0.24, 0.15, 0.055],
-        trunkMat,
-        { tubularSegments: 36, radialSegments: 24, pleat: 0.035, twist: -0.22 }
-    );
-    group.add(rootLeft, rootRight);
+    baseCap.position.set(0, 0.11, 0);
+    baseCap.scale.set(0.72, 0.20, 0.72);
+    baseCap.castShadow = true;
+    group.add(baseCap);
 
-    // End caps are hidden inside the rounded root bulbs.
-    for (const [x, y, z, scale] of [
-        [-1.30, 0.12, -0.01, [0.38, 0.18, 0.42]],
-        [1.22, 0.12, -0.10, [0.36, 0.18, 0.40]],
-    ]) {
-        const bulb = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), trunkMat);
-        bulb.position.set(x, y, z);
-        bulb.scale.set(...scale);
-        bulb.castShadow = true;
-        bulb.receiveShadow = true;
-        group.add(bulb);
-    }
-
-    // The open arch is deliberately left empty. Its dark back sits well behind
-    // the fleece ring, creating a deep tree-hole rather than a painted mark.
+    // Deep dark backing set inside the cylinder, visible only through the real
+    // missing surface patch. Its arched silhouette follows the cut-out.
     const caveShape = new THREE.Shape();
-    caveShape.moveTo(-0.39, 0.43);
-    caveShape.lineTo(0.39, 0.43);
-    caveShape.lineTo(0.39, 1.38);
-    caveShape.bezierCurveTo(0.39, 1.80, 0.18, 2.02, 0, 2.02);
-    caveShape.bezierCurveTo(-0.18, 2.02, -0.39, 1.80, -0.39, 1.38);
+    caveShape.moveTo(-0.385, 0.56);
+    caveShape.lineTo(0.385, 0.56);
+    caveShape.lineTo(0.385, 1.08);
+    caveShape.bezierCurveTo(0.385, 1.34, 0.20, 1.56, 0, 1.56);
+    caveShape.bezierCurveTo(-0.20, 1.56, -0.385, 1.34, -0.385, 1.08);
     caveShape.closePath();
 
     const caveBack = new THREE.Mesh(
         new THREE.ShapeGeometry(caveShape, 40),
-        new THREE.MeshBasicMaterial({
-            color: '#171612',
-            side: THREE.DoubleSide,
-        })
+        new THREE.MeshBasicMaterial({ color: '#15140F', side: THREE.DoubleSide })
     );
-    caveBack.position.set(0, 0, -0.36);
+    caveBack.position.set(0, 0, 0.13);
     group.add(caveBack);
 
-    // Inner side walls give the cave visible tunnel depth while staying fully
-    // wrapped in cream plush.
-    const innerLeft = makeTaperedTube(
-        [[-0.39, 0.48, -0.32], [-0.40, 0.90, -0.28], [-0.39, 1.36, -0.20], [-0.29, 1.78, -0.12]],
-        [0.10, 0.095, 0.085, 0.065],
-        trunkMat,
-        { tubularSegments: 36, radialSegments: 20, pleat: 0.025, twist: 0.15 }
-    );
-    const innerRight = makeTaperedTube(
-        [[0.39, 0.48, -0.32], [0.40, 0.90, -0.28], [0.39, 1.36, -0.20], [0.29, 1.78, -0.12]],
-        [0.10, 0.095, 0.085, 0.065],
-        trunkMat,
-        { tubularSegments: 36, radialSegments: 20, pleat: 0.025, twist: -0.15 }
-    );
-    group.add(innerLeft, innerRight);
-
-    // Soft longitudinal fleece folds add the irregular vertical drape of the reference.
-    const foldCurves = [
-        [[-0.73, 0.20, 0.39], [-0.76, 0.64, 0.43], [-0.70, 1.10, 0.45], [-0.57, 1.60, 0.42]],
-        [[-0.52, 0.12, 0.49], [-0.50, 0.68, 0.47], [-0.42, 1.20, 0.43], [-0.30, 1.70, 0.39]],
-        [[0.54, 0.16, 0.40], [0.58, 0.66, 0.44], [0.58, 1.16, 0.43], [0.46, 1.66, 0.39]],
-        [[0.74, 0.20, 0.35], [0.76, 0.62, 0.40], [0.72, 1.10, 0.40], [0.61, 1.54, 0.37]],
-    ];
-    foldCurves.forEach((points, index) => {
-        const fold = makeTaperedTube(
-            points,
-            [0.028, 0.032, 0.024, 0.012],
-            trunkMat,
-            { tubularSegments: 32, radialSegments: 10, pleat: 0.015, twist: index * 0.08 }
-        );
-        group.add(fold);
+    // Soft fleece arch edge, following the curved cylindrical front surface.
+    const rimPoints = [
+        [-0.385, 0.59], [-0.385, 1.08], [-0.34, 1.30],
+        [-0.22, 1.48], [0, 1.56], [0.22, 1.48],
+        [0.34, 1.30], [0.385, 1.08], [0.385, 0.59],
+    ].map(([x, y]) => {
+        const r = radiusAtY(y) + 0.012;
+        return new THREE.Vector3(x, y, Math.sqrt(Math.max(0.01, r * r - x * x)));
     });
+    const archRim = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rimPoints), 56, 0.052, 12, false),
+        trunkMat
+    );
+    archRim.castShadow = true;
+    group.add(archRim);
 
-    // Soft cushion geometry: beveled shape extrusions give the pads a stuffed,
-    // fully wrapped volume instead of a hard board with a thin cushion on top.
-    function makePillowShape(shape, { depth, bevel = 0.12, x, y, z, name }) {
+    // Three fully upholstered green cushions. The top one is deliberately
+    // shorter and slimmer than the previous oversized plank-like platform.
+    function makePillow(shape, { name, depth, bevel, x, y, z }) {
         const geometry = new THREE.ExtrudeGeometry(shape, {
             depth,
             bevelEnabled: true,
             bevelSegments: 8,
-            steps: 2,
+            steps: 1,
             bevelSize: bevel,
             bevelThickness: bevel,
-            curveSegments: 32,
+            curveSegments: 36,
         });
         geometry.rotateX(Math.PI / 2);
         geometry.computeVertexNormals();
-
         const mesh = new THREE.Mesh(geometry, greenMat);
         mesh.name = name;
         mesh.position.set(x, y + depth + bevel, z);
@@ -1215,82 +1162,75 @@ function createCatTree() {
         return mesh;
     }
 
-    // Top platform: one wide, softly pill-shaped bar extending to the LEFT.
+    // Upper cushion: a compact pill, projecting to the LEFT from the cylinder.
     const topShape = new THREE.Shape();
-    topShape.moveTo(-1.48, -0.32);
-    topShape.bezierCurveTo(-1.68, -0.32, -1.76, -0.16, -1.76, 0);
-    topShape.bezierCurveTo(-1.76, 0.17, -1.63, 0.34, -1.43, 0.34);
-    topShape.lineTo(1.43, 0.34);
-    topShape.bezierCurveTo(1.66, 0.34, 1.78, 0.18, 1.78, 0);
-    topShape.bezierCurveTo(1.78, -0.18, 1.63, -0.34, 1.43, -0.34);
+    topShape.moveTo(-0.88, -0.30);
+    topShape.bezierCurveTo(-1.02, -0.30, -1.12, -0.18, -1.12, 0);
+    topShape.bezierCurveTo(-1.12, 0.18, -1.02, 0.30, -0.88, 0.30);
+    topShape.lineTo(0.86, 0.30);
+    topShape.bezierCurveTo(1.02, 0.30, 1.12, 0.18, 1.12, 0);
+    topShape.bezierCurveTo(1.12, -0.18, 1.02, -0.30, 0.86, -0.30);
     topShape.closePath();
-    const top = makePillowShape(topShape, {
-        name: 'long-upper-green-pillow',
-        depth: 0.34,
-        bevel: 0.13,
-        x: -0.48,
-        y: 2.28,
-        z: 0.08,
+    const top = makePillow(topShape, {
+        name: 'upper-left-green-pillow',
+        depth: 0.28,
+        bevel: 0.095,
+        x: -0.56,
+        y: 2.29,
+        z: 0.02,
     });
 
-    // Middle-left pad is a true droplet: broad rounded outside end, tapered
-    // point where the green cushion joins the trunk.
-    const dropShape = new THREE.Shape();
-    dropShape.moveTo(0.76, 0.00);
-    dropShape.bezierCurveTo(0.46, 0.22, 0.14, 0.55, -0.30, 0.48);
-    dropShape.bezierCurveTo(-0.78, 0.42, -0.88, -0.28, -0.43, -0.49);
-    dropShape.bezierCurveTo(-0.03, -0.64, 0.43, -0.25, 0.76, 0.00);
-    dropShape.closePath();
-    const middle = makePillowShape(dropShape, {
-        name: 'middle-left-droplet-green-pillow',
-        depth: 0.32,
-        bevel: 0.12,
-        x: -1.16,
+    // Middle-left cushion: compact droplet with its narrow end at the trunk.
+    const middleShape = new THREE.Shape();
+    middleShape.moveTo(0.52, 0);
+    middleShape.bezierCurveTo(0.32, 0.18, 0.04, 0.38, -0.26, 0.34);
+    middleShape.bezierCurveTo(-0.62, 0.30, -0.70, -0.20, -0.36, -0.39);
+    middleShape.bezierCurveTo(-0.05, -0.53, 0.28, -0.22, 0.52, 0);
+    middleShape.closePath();
+    const middle = makePillow(middleShape, {
+        name: 'middle-left-droplet-pillow',
+        depth: 0.27,
+        bevel: 0.085,
+        x: -0.93,
         y: 1.17,
-        z: 0.28,
+        z: 0.10,
     });
 
-    // Lower-right pad: compact, broad, round-ended and thick like a small
-    // cushioned landing platform.
+    // Lower-right cushion: rounder and slightly larger than the middle pad.
     const lowerShape = new THREE.Shape();
-    lowerShape.moveTo(-0.58, -0.43);
-    lowerShape.bezierCurveTo(-0.88, -0.28, -0.86, 0.25, -0.54, 0.43);
-    lowerShape.bezierCurveTo(-0.24, 0.58, 0.43, 0.53, 0.66, 0.28);
-    lowerShape.bezierCurveTo(0.88, 0.03, 0.82, -0.31, 0.52, -0.45);
-    lowerShape.bezierCurveTo(0.22, -0.58, -0.28, -0.57, -0.58, -0.43);
+    lowerShape.moveTo(-0.46, -0.34);
+    lowerShape.bezierCurveTo(-0.70, -0.22, -0.70, 0.20, -0.44, 0.36);
+    lowerShape.bezierCurveTo(-0.18, 0.52, 0.36, 0.47, 0.56, 0.24);
+    lowerShape.bezierCurveTo(0.73, 0.02, 0.66, -0.26, 0.42, -0.38);
+    lowerShape.bezierCurveTo(0.18, -0.50, -0.22, -0.48, -0.46, -0.34);
     lowerShape.closePath();
-    const lower = makePillowShape(lowerShape, {
-        name: 'lower-right-green-pillow',
-        depth: 0.34,
-        bevel: 0.14,
-        x: 1.02,
-        y: 0.61,
-        z: 0.34,
+    const lower = makePillow(lowerShape, {
+        name: 'lower-right-rounded-pillow',
+        depth: 0.29,
+        bevel: 0.105,
+        x: 0.86,
+        y: 0.63,
+        z: 0.12,
     });
 
-    // Cream fleece stems grow from the tree trunk into each padded platform.
-    const topStem = makeTaperedTube(
-        [[-0.18, 2.02, 0.02], [-0.35, 2.20, 0.08], [-0.56, 2.32, 0.13]],
-        [0.29, 0.27, 0.22],
-        trunkMat,
-        { tubularSegments: 30, radialSegments: 22, pleat: 0.045, twist: 0.3 }
-    );
-    const middleStem = makeTaperedTube(
-        [[-0.60, 1.05, 0.08], [-0.83, 1.15, 0.16], [-1.02, 1.22, 0.22]],
-        [0.24, 0.20, 0.14],
-        trunkMat,
-        { tubularSegments: 30, radialSegments: 22, pleat: 0.04, twist: -0.2 }
-    );
-    const lowerStem = makeTaperedTube(
-        [[0.58, 0.78, 0.03], [0.78, 0.72, 0.16], [1.00, 0.72, 0.23]],
-        [0.23, 0.19, 0.14],
-        trunkMat,
-        { tubularSegments: 30, radialSegments: 22, pleat: 0.04, twist: 0.2 }
-    );
-    group.add(topStem, middleStem, lowerStem);
+    // Short hidden cream supports grow out of the single cylinder into pads.
+    function addSoftStem(points, radius) {
+        const curve = new THREE.CatmullRomCurve3(
+            points.map(p => new THREE.Vector3(p[0], p[1], p[2]))
+        );
+        const stem = new THREE.Mesh(
+            new THREE.TubeGeometry(curve, 32, radius, 20, false),
+            trunkMat
+        );
+        stem.castShadow = true;
+        stem.receiveShadow = true;
+        group.add(stem);
+    }
+    addSoftStem([[-0.20, 2.15, 0], [-0.42, 2.28, 0.08], [-0.62, 2.33, 0.12]], 0.18);
+    addSoftStem([[-0.48, 1.02, 0], [-0.69, 1.11, 0.08], [-0.91, 1.20, 0.14]], 0.16);
+    addSoftStem([[0.42, 0.77, 0], [0.62, 0.72, 0.08], [0.85, 0.71, 0.15]], 0.16);
 
-    // Tight soft contact shadow under the roots, no hard base plate.
-    addSoftShadow(group, 3.9, 2.6, 0.24, 0.014);
+    addSoftShadow(group, 3.0, 2.0, 0.20, 0.012);
 
     group.userData = {
         trunk,
