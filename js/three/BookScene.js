@@ -2,12 +2,7 @@ import * as THREE from 'three';
 import { PaperBook, BOOK_METRICS } from './Book.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { LanternGateChapter } from './chapters/chapter1.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 
 import {
   C,
@@ -173,7 +168,6 @@ export class BookScene {
     this.lastTurnPhase = '';
     this.isPaused = false;
     this.frameIndex = 0;
-    RectAreaLightUniformsLib.init();
 
     this.initRenderer();
     this.initScene();
