@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1000" fill="none">
+  <defs>
+    <radialGradient id="aurora" cx="0" cy="0" r="1" gradientTransform="matrix(780 300 -520 650 730 240)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7186B4" stop-opacity=".19"/><stop offset="1" stop-color="#7186B4" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="warm" cx="0" cy="0" r="1" gradientTransform="matrix(360 240 -260 390 730 660)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFD36E" stop-opacity=".18"/><stop offset="1" stop-color="#FFD36E" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="softGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="5"/></filter>
+  </defs>
+  <ellipse cx="720" cy="300" rx="690" ry="430" fill="url(#aurora)"/>
+  <ellipse cx="720" cy="760" rx="500" ry="260" fill="url(#warm)"/>
+
+  <!-- Hand-sketched crescent moon -->
+  <path d="M1151 116c-42 10-72 48-68 94 4 48 43 84 91 84 17 0 32-5 45-13-14 34-48 58-88 58-55 0-100-45-100-101 0-59 52-106 120-122Z" stroke="#FFE3A1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
+  <path d="M1146 112c-39 14-65 51-61 96 4 43 38 76 82 80" stroke="#FFF4D9" stroke-width="1.7" stroke-linecap="round" opacity=".55"/>
+  <path d="M1202 92l8-15m-1 33 16-4m-32 25 12 10" stroke="#FFE3A1" stroke-width="2.5" stroke-linecap="round" opacity=".7"/>
+
+  <!-- Constellation paths -->
+  <path d="M172 214c72 22 107 61 145 100 47 48 92 54 147 31" stroke="#D9DFF0" stroke-opacity=".25" stroke-width="1.8" stroke-dasharray="2 12" stroke-linecap="round"/>
+  <path d="M885 210c-30 67-13 111 39 148 39 28 73 55 79 104" stroke="#D9DFF0" stroke-opacity=".22" stroke-width="1.8" stroke-dasharray="2 12" stroke-linecap="round"/>
+  <path d="M245 585c58-44 112-54 166-20 46 29 80 30 118 10" stroke="#D9DFF0" stroke-opacity=".2" stroke-width="1.6" stroke-dasharray="2 11" stroke-linecap="round"/>
+
+  <!-- Doodled stars -->
+  <g stroke="#FFD978" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m210 112 8 22 21 8-21 8-8 22-8-22-21-8 21-8 8-22Z" stroke-width="3" opacity=".9"/>
+    <path d="m420 190 5 14 14 5-14 5-5 14-5-14-14-5 14-5 5-14Z" stroke-width="2.4" opacity=".78"/>
+    <path d="m730 115 7 19 19 7-19 7-7 19-7-19-19-7 19-7 7-19Z" stroke-width="2.8" opacity=".8"/>
+    <path d="m982 390 6 16 16 6-16 6-6 16-6-16-16-6 16-6 6-16Z" stroke-width="2.5" opacity=".7"/>
+    <path d="m1325 420 5 14 14 5-14 5-5 14-5-14-14-5 14-5 5-14Z" stroke-width="2.2" opacity=".75"/>
+    <path d="m330 430 4 12 12 4-12 4-4 12-4-12-12-4 12-4 4-12Z" stroke-width="2" opacity=".75"/>
+    <path d="m1210 650 7 18 18 7-18 7-7 18-7-18-18-7 18-7 7-18Z" stroke-width="2.5" opacity=".6"/>
+  </g>
+  <g fill="#FFF1C9">
+    <circle cx="112" cy="320" r="3"/><circle cx="294" cy="286" r="2.5"/><circle cx="540" cy="105" r="2"/>
+    <circle cx="635" cy="265" r="3"/><circle cx="835" cy="355" r="2.5"/><circle cx="1044" cy="180" r="2"/>
+    <circle cx="1300" cy="245" r="3"/><circle cx="1380" cy="570" r="2"/><circle cx="150" cy="700" r="2.5"/>
+    <circle cx="450" cy="690" r="2"/><circle cx="1080" cy="760" r="3"/><circle cx="890" cy="860" r="2"/>
+  </g>
+  <g fill="#FFD36E" opacity=".55" filter="url(#softGlow)">
+    <circle cx="112" cy="320" r="8"/><circle cx="635" cy="265" r="9"/><circle cx="1300" cy="245" r="8"/><circle cx="1080" cy="760" r="9"/>
+  </g>
+
+  <!-- Loose watercolor clouds -->
+  <g stroke="#D6E1F2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".32">
+    <path d="M70 440c-19-2-31-15-29-30 2-16 17-27 35-25 7-25 31-40 56-34 18 4 31 17 35 34 21-7 42 5 46 24 4 18-10 34-30 36H70Z"/>
+    <path d="M1060 520c-17-3-28-15-25-29 3-15 18-24 34-21 8-23 30-35 53-29 16 4 27 17 30 32 19-5 37 6 40 23 3 14-9 27-26 29h-106Z"/>
+    <path d="M480 330c-11-2-19-10-17-20 2-10 12-17 23-15 5-15 21-24 37-20 11 3 19 11 21 22 13-4 25 4 27 15 2 10-6 18-18 19h-73Z" opacity=".55"/>
+  </g>
+
+  <!-- Tiny hand-drawn shooting star -->
+  <path d="M1260 780c-32 10-54 24-77 48m47-53-15 27 29-7" stroke="#FFE5A5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".65"/>
+</svg>

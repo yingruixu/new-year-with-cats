@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 430" fill="none">
+  <defs>
+    <linearGradient id="farHill" x1="720" y1="70" x2="720" y2="430" gradientUnits="userSpaceOnUse"><stop stop-color="#647A9A" stop-opacity=".5"/><stop offset="1" stop-color="#263B59" stop-opacity=".9"/></linearGradient>
+    <linearGradient id="nearHill" x1="720" y1="180" x2="720" y2="430" gradientUnits="userSpaceOnUse"><stop stop-color="#324F68"/><stop offset="1" stop-color="#172A43"/></linearGradient>
+  </defs>
+  <path d="M0 230c120-70 215-84 332-45 104 35 174 32 278-30 110-66 221-60 323 6 111 72 208 76 309 34 83-34 133-25 198 12v223H0V230Z" fill="url(#farHill)"/>
+  <path d="M0 290c136-58 228-50 334-6 104 43 210 58 327-7 133-73 217-65 341 1 125 66 249 56 438-12v164H0V290Z" fill="url(#nearHill)"/>
+  <g stroke="#9AAFC6" stroke-opacity=".38" stroke-width="3" stroke-linecap="round">
+    <path d="M0 270c130-58 223-68 337-28 105 37 182 37 283-19"/>
+    <path d="M797 241c104-42 178-31 274 20 91 48 194 49 369-7"/>
+  </g>
+  <!-- little pine silhouettes -->
+  <g stroke="#203950" stroke-width="5" stroke-linejoin="round" fill="#203950" fill-opacity=".78">
+    <path d="m90 292 44-94 44 94h-27l35 55H82l35-55H90Z"/><path d="m230 300 35-75 36 75h-22l30 43h-86l29-43h-22Z"/>
+    <path d="m1190 288 48-102 48 102h-29l39 59h-116l39-59h-29Z"/><path d="m1320 307 32-70 34 70h-21l27 39h-78l27-39h-21Z"/>
+  </g>
+  <g stroke="#B6C8D5" stroke-width="2.5" stroke-linecap="round" opacity=".45">
+    <path d="M46 365c18-12 22-30 12-43m14 47c20-13 25-28 19-43m1278 42c-19-13-22-30-12-45m-16 48c-17-11-23-28-17-42"/>
+    <path d="M330 405c10-22 11-37 0-51m12 51c14-17 20-30 16-45m785 46c-12-20-13-34-4-49m14 49c16-15 20-28 15-43"/>
+  </g>
+  <!-- little flowers and mushrooms -->
+  <g stroke="#F6D99B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M386 374v34m0-20c-13-12-21-9-25 0 10 7 18 7 25 0Zm0 9c12-13 22-10 26-1-10 8-18 8-26 1Z"/>
+    <path d="M1050 375v34m0-20c-13-12-21-9-25 0 10 7 18 7 25 0Z"/>
+    <path d="M525 390c-4-23 10-36 27-36 17 0 28 13 25 36-17 8-35 8-52 0Z" fill="#D8897D" fill-opacity=".55"/>
+    <path d="M546 390v20m-9-20h18"/>
+    <path d="M925 397c-3-18 8-28 21-28 14 0 23 10 20 28-13 7-28 7-41 0Z" fill="#E9B85F" fill-opacity=".5"/><path d="M946 397v16"/>
+  </g>
+  <g fill="#FFD978">
+    <circle cx="185" cy="250" r="4"/><circle cx="360" cy="320" r="3"/><circle cx="720" cy="285" r="4"/><circle cx="1005" cy="320" r="3"/><circle cx="1280" cy="230" r="4"/>
+  </g>
+</svg>

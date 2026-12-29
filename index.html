@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#081124">
+  <meta name="description" content="五只喵，替你守住新年的光。">
+  <title>五只喵 · 2027 立体贺卡</title>
+
+  <link rel="stylesheet" href="./css/style.css">
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module" src="./js/main.js"></script>
+</head>
+
+<body>
+
+  <!-- 你的夜景背景 -->
+  <div id="bg-wrap">
+    <img id="bg-img" src="./assets/backgrounds/scene.png" alt="童话夜景">
+  </div>
+  <div id="bg-glow" aria-hidden="true"></div>
+  <div id="vignette" aria-hidden="true"></div>
+
+  <!-- Three.js 透明画布：3D 立体贺卡浮在背景上 -->
+  <canvas id="scene-canvas" aria-label="五只喵的立体贺卡"></canvas>
+
+  <!-- 顶部 -->
+  <header id="hud-top" class="hud">
+    <div class="brand-tag">✦ FIVE CATS · 2027 POP-UP CARD</div>
+    <button id="musicToggle" type="button" aria-pressed="false" title="播放或暂停背景音乐">
+      <span class="music-dot"></span>
+      <span>音乐</span>
+    </button>
+  </header>
+
+  <!-- 底部章节信息和控制 -->
+  <div id="hud-bottom" class="hud">
+    <div id="chapter-card">
+      <div id="chapter-title">不要温和地走进新年</div>
+      <div id="chapter-desc">但可以让五只喵，替我把你的灯点亮。</div>
+      <div id="chapter-prompt">点击贺卡上的黄铜铃，擦亮第一根火柴。</div>
+    </div>
+    <div class="controls">
+      <button class="ctrl-btn" id="prevBtn" type="button">← 上一页</button>
+      <div class="page-dots" id="pageDots" aria-label="章节"></div>
+      <button class="ctrl-btn primary" id="nextBtn" type="button">下一页 →</button>
+      <button class="ctrl-btn" id="resetViewBtn" type="button">归位视角</button>
+    </div>
+  </div>
+
+  <div id="hover-label" aria-hidden="true"></div>
+  <div id="speech-bubble" aria-live="polite"></div>
+  <div id="toast" aria-live="polite"></div>
+
+  <!-- 祝福弹层 -->
+  <div id="wish-modal" role="dialog" aria-modal="true" aria-labelledby="wishTitle">
+    <div class="wish-sheet">
+      <button class="wish-close" id="wishClose" type="button" aria-label="关闭">×</button>
+      <div class="wish-kicker" id="wishKicker">A LITTLE WISH</div>
+      <h3 id="wishTitle">暖暖的祝福</h3>
+      <p id="wishText"></p>
+    </div>
+  </div>
+
+  <!-- 开场 -->
+  <div id="gate">
+    <div class="gate-card" id="gateCard">
+      <div class="gate-star">✦ 🐾 ✦</div>
+      <h1>五只喵的<br>新年立体贺卡</h1>
+      <p>不要温和地走进良夜。<br>翻开这张贺卡，让小灯擦亮第一根火柴。</p>
+      <span class="gate-tip">打开贺卡 · 点亮夜色</span>
+    </div>
+  </div>
+
+  <audio id="bgm" loop preload="auto">
+    <source src="./assets/audio/bgm.mp3" type="audio/mpeg">
+  </audio>
+
+</body>
+
+</html>
