@@ -935,292 +935,254 @@ function createPlushMaps(base, highlight, shadow, seed = 1) {
     c.fillRect(0, 0, S, S);
     h.fillStyle = '#808080';
     h.fillRect(0, 0, S, S);
-    r.fillStyle = '#F2F2F2';
+    r.fillStyle = '#F5F5F5';
     r.fillRect(0, 0, S, S);
 
-    // Fine boucle loops and short fibers, close to the dense sherpa fabric
-    // used on the real cat tower rather than smooth plastic or painted bark.
-    for (let i = 0; i < 26000; i++) {
+    // Dense, low-contrast loop pile. Fine marks make the fabric read as
+    // sherpa/boucle without the spiky silhouettes from individual cones.
+    for (let i = 0; i < 22000; i++) {
         const x = rnd() * S;
         const y = rnd() * S;
-        const len = 2.5 + rnd() * 9;
+        const length = 2.2 + rnd() * 7.8;
         const angle = rnd() * Math.PI * 2;
-        const bend = (rnd() - 0.5) * 5;
-        const bright = rnd() > 0.48;
-        c.strokeStyle = bright
-            ? `rgba(${parseInt(highlight.slice(1, 3), 16)},${parseInt(highlight.slice(3, 5), 16)},${parseInt(highlight.slice(5, 7), 16)},${0.16 + rnd() * 0.24})`
-            : `rgba(${parseInt(shadow.slice(1, 3), 16)},${parseInt(shadow.slice(3, 5), 16)},${parseInt(shadow.slice(5, 7), 16)},${0.10 + rnd() * 0.20})`;
-        c.lineWidth = 0.7 + rnd() * 1.5;
+        const side = rnd() > 0.5 ? highlight : shadow;
+        const alpha = 0.08 + rnd() * 0.14;
+        c.strokeStyle = side;
+        c.globalAlpha = alpha;
+        c.lineWidth = 0.7 + rnd() * 1.25;
         c.lineCap = 'round';
         c.beginPath();
         c.moveTo(x, y);
         c.quadraticCurveTo(
-            x + Math.cos(angle) * len * 0.55 + bend,
-            y + Math.sin(angle) * len * 0.55,
-            x + Math.cos(angle) * len,
-            y + Math.sin(angle) * len
+            x + Math.cos(angle) * length * 0.45,
+            y + Math.sin(angle) * length * 0.45,
+            x + Math.cos(angle) * length,
+            y + Math.sin(angle) * length
         );
         c.stroke();
 
-        const v = bright ? 145 + rnd() * 62 : 65 + rnd() * 58;
-        h.strokeStyle = `rgba(${v | 0},${v | 0},${v | 0},0.35)`;
-        h.lineWidth = 0.8 + rnd() * 1.4;
+        const relief = rnd() > 0.5 ? 150 + rnd() * 48 : 78 + rnd() * 45;
+        h.globalAlpha = 0.25;
+        h.strokeStyle = `rgb(${relief | 0},${relief | 0},${relief | 0})`;
+        h.lineWidth = 0.8 + rnd() * 1.2;
         h.beginPath();
         h.moveTo(x, y);
-        h.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len);
+        h.lineTo(x + Math.cos(angle) * length, y + Math.sin(angle) * length);
         h.stroke();
     }
+    c.globalAlpha = 1;
+    h.globalAlpha = 1;
 
     return {
-        map: makeTexture(color, { srgb: true, repeat: [2, 2] }),
-        normalMap: heightToNormalTexture(height, 0.72),
-        roughnessMap: makeTexture(rough, { srgb: false, repeat: [2, 2] }),
+        map: makeTexture(color, { srgb: true, repeat: [2.2, 2.2] }),
+        normalMap: heightToNormalTexture(height, 0.55),
+        roughnessMap: makeTexture(rough, { srgb: false, repeat: [2.2, 2.2] }),
     };
 }
 
 function createCatTree() {
     const group = new THREE.Group();
 
-    const trunkMaps = createPlushMaps('#D8CEBE', '#F5EBDD', '#AFA28F', 1201);
-    const greenMaps = createPlushMaps('#47683D', '#88A76B', '#263F29', 1202);
+    const trunkMaps = createPlushMaps('#D6CCBD', '#F1E9DC', '#B7A997', 1201);
+    const greenMaps = createPlushMaps('#47663C', '#78945D', '#304A2C', 1202);
+    const sisalMaps = createPlushMaps('#94603A', '#B77B4D', '#684127', 1203);
 
     const trunkMat = makePBR(trunkMaps, {
-        roughness: 0.99,
-        normalScale: 0.38,
+        roughness: 1,
+        normalScale: 0.46,
         sheen: 0.88,
-        sheenRoughness: 0.96,
-        sheenColor: '#F2E9DA',
-        envMapIntensity: 0.16,
-    });
-    const greenMat = makePBR(greenMaps, {
-        roughness: 0.99,
-        normalScale: 0.34,
-        sheen: 0.96,
-        sheenRoughness: 0.96,
-        sheenColor: '#A4BE83',
+        sheenRoughness: 0.98,
+        sheenColor: '#F3EADD',
         envMapIntensity: 0.12,
     });
-
-    const darkCaveMat = new THREE.MeshBasicMaterial({
-        color: '#171713',
-        side: THREE.DoubleSide,
+    const greenMat = makePBR(greenMaps, {
+        roughness: 1,
+        normalScale: 0.42,
+        sheen: 0.92,
+        sheenRoughness: 0.98,
+        sheenColor: '#A3B985',
+        envMapIntensity: 0.10,
+    });
+    const sisalMat = makePBR(sisalMaps, {
+        roughness: 1,
+        normalScale: 0.55,
+        sheen: 0.32,
+        sheenRoughness: 1,
+        envMapIntensity: 0.08,
     });
 
-    // Main thick, irregularly upholstered trunk with an arched sleeping cave.
+    // Organic upholstered trunk: wider near the foot, gently leaning and
+    // narrowing around the cave instead of a rectangular vertical slab.
     const trunkShape = new THREE.Shape();
-    trunkShape.moveTo(-0.46, 0.02);
-    trunkShape.quadraticCurveTo(-0.59, 0.10, -0.55, 0.42);
-    trunkShape.lineTo(-0.50, 0.90);
-    trunkShape.quadraticCurveTo(-0.59, 1.20, -0.50, 1.48);
-    trunkShape.lineTo(-0.54, 2.28);
-    trunkShape.quadraticCurveTo(-0.58, 2.68, -0.28, 2.78);
-    trunkShape.quadraticCurveTo(0, 2.86, 0.28, 2.78);
-    trunkShape.quadraticCurveTo(0.58, 2.68, 0.54, 2.28);
-    trunkShape.lineTo(0.50, 1.48);
-    trunkShape.quadraticCurveTo(0.59, 1.20, 0.50, 0.90);
-    trunkShape.lineTo(0.55, 0.42);
-    trunkShape.quadraticCurveTo(0.59, 0.10, 0.46, 0.02);
+    trunkShape.moveTo(-0.54, 0.04);
+    trunkShape.bezierCurveTo(-0.78, 0.10, -0.84, 0.40, -0.70, 0.70);
+    trunkShape.bezierCurveTo(-0.57, 0.98, -0.70, 1.22, -0.77, 1.52);
+    trunkShape.bezierCurveTo(-0.84, 1.86, -0.68, 2.15, -0.63, 2.47);
+    trunkShape.bezierCurveTo(-0.62, 2.76, -0.42, 2.92, -0.16, 2.95);
+    trunkShape.bezierCurveTo(0.14, 3.00, 0.48, 2.88, 0.59, 2.61);
+    trunkShape.bezierCurveTo(0.69, 2.34, 0.55, 2.07, 0.63, 1.78);
+    trunkShape.bezierCurveTo(0.73, 1.46, 0.62, 1.15, 0.68, 0.84);
+    trunkShape.bezierCurveTo(0.74, 0.54, 0.72, 0.19, 0.47, 0.07);
+    trunkShape.bezierCurveTo(0.19, -0.04, -0.30, -0.04, -0.54, 0.04);
     trunkShape.closePath();
 
+    // A true arch-shaped opening. The path winds opposite to the outer
+    // contour so ExtrudeGeometry cuts the cave rather than filling it.
     const caveHole = new THREE.Path();
-    caveHole.moveTo(-0.31, 0.78);
-    caveHole.lineTo(-0.31, 1.37);
-    caveHole.bezierCurveTo(-0.31, 1.72, -0.18, 1.93, 0, 1.95);
-    caveHole.bezierCurveTo(0.18, 1.93, 0.31, 1.72, 0.31, 1.37);
-    caveHole.lineTo(0.31, 0.78);
-    caveHole.quadraticCurveTo(0, 0.70, -0.31, 0.78);
+    caveHole.moveTo(-0.34, 0.83);
+    caveHole.quadraticCurveTo(0, 0.74, 0.34, 0.83);
+    caveHole.lineTo(0.34, 1.55);
+    caveHole.bezierCurveTo(0.34, 1.91, 0.18, 2.14, 0, 2.14);
+    caveHole.bezierCurveTo(-0.18, 2.14, -0.34, 1.91, -0.34, 1.55);
+    caveHole.lineTo(-0.34, 0.83);
     caveHole.closePath();
     trunkShape.holes.push(caveHole);
 
     const trunkGeometry = new THREE.ExtrudeGeometry(trunkShape, {
-        depth: 0.96,
+        depth: 1.02,
         bevelEnabled: true,
-        bevelThickness: 0.055,
-        bevelSize: 0.045,
-        bevelSegments: 4,
-        curveSegments: 24,
+        bevelThickness: 0.085,
+        bevelSize: 0.075,
+        bevelSegments: 7,
+        curveSegments: 32,
     });
-    trunkGeometry.translate(0, 0, -0.48);
+    trunkGeometry.translate(0, 0, -0.51);
     const trunk = new THREE.Mesh(trunkGeometry, trunkMat);
     trunk.castShadow = true;
     trunk.receiveShadow = true;
     group.add(trunk);
 
-    // A dark back wall gives the opening real depth instead of a flat painted oval.
-    const caveShape = new THREE.Shape();
-    caveShape.moveTo(-0.295, 0.80);
-    caveShape.lineTo(-0.295, 1.37);
-    caveShape.bezierCurveTo(-0.295, 1.70, -0.17, 1.89, 0, 1.91);
-    caveShape.bezierCurveTo(0.17, 1.89, 0.295, 1.70, 0.295, 1.37);
-    caveShape.lineTo(0.295, 0.80);
-    caveShape.quadraticCurveTo(0, 0.73, -0.295, 0.80);
-    caveShape.closePath();
-    const caveBack = new THREE.Mesh(new THREE.ShapeGeometry(caveShape, 24), darkCaveMat);
-    caveBack.position.z = -0.435;
+    // Recessed dark cave interior, set behind the opening.
+    const caveInsideShape = new THREE.Shape();
+    caveInsideShape.moveTo(-0.30, 0.87);
+    caveInsideShape.quadraticCurveTo(0, 0.80, 0.30, 0.87);
+    caveInsideShape.lineTo(0.30, 1.53);
+    caveInsideShape.bezierCurveTo(0.30, 1.88, 0.16, 2.08, 0, 2.08);
+    caveInsideShape.bezierCurveTo(-0.16, 2.08, -0.30, 1.88, -0.30, 1.53);
+    caveInsideShape.closePath();
+    const caveBack = new THREE.Mesh(
+        new THREE.ShapeGeometry(caveInsideShape, 32),
+        new THREE.MeshBasicMaterial({ color: '#171612', side: THREE.DoubleSide })
+    );
+    caveBack.position.z = -0.495;
     group.add(caveBack);
 
-    // Soft green plush platforms: one long top perch and two offset ledges.
-    function addPlatform({ name, width, depth, x, y, z, tuftCount }) {
+    // Fleece-covered inner arch rim. It follows the opening's curve instead
+    // of outlining it with a hard trim.
+    const archCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.34, 0.86, 0.555),
+        new THREE.Vector3(-0.34, 1.55, 0.555),
+        new THREE.Vector3(-0.27, 1.91, 0.555),
+        new THREE.Vector3(0, 2.14, 0.555),
+        new THREE.Vector3(0.27, 1.91, 0.555),
+        new THREE.Vector3(0.34, 1.55, 0.555),
+        new THREE.Vector3(0.34, 0.86, 0.555),
+    ]);
+    const archRim = new THREE.Mesh(
+        new THREE.TubeGeometry(archCurve, 36, 0.055, 12, false),
+        trunkMat
+    );
+    archRim.castShadow = true;
+    group.add(archRim);
+
+    // A dark-brown sisal-covered scratching column peeks from behind the
+    // lower left side, as in the supplied real tower.
+    const sisal = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.34, 0.39, 1.12, 28, 4),
+        sisalMat
+    );
+    sisal.position.set(-0.66, 0.58, -0.48);
+    sisal.castShadow = true;
+    sisal.receiveShadow = true;
+    group.add(sisal);
+
+    const sisalTop = new THREE.Mesh(
+        new THREE.SphereGeometry(0.35, 24, 16),
+        sisalMat
+    );
+    sisalTop.scale.y = 0.32;
+    sisalTop.position.set(-0.66, 1.14, -0.48);
+    group.add(sisalTop);
+
+    // Rounded, padded green shelves. One long top perch spans the tower;
+    // the two lower cushions are offset to opposite sides.
+    function addPlatform({ name, width, depth, x, y, z }) {
         const platform = new THREE.Group();
         platform.name = name;
-
-        const base = new THREE.Mesh(
-            new RoundedBoxGeometry(width, 0.27, depth, 6, 0.13),
+        const body = new THREE.Mesh(
+            new RoundedBoxGeometry(width, 0.34, depth, 8, Math.min(0.17, depth * 0.22)),
             greenMat
         );
-        base.position.y = y;
-        base.castShadow = true;
-        base.receiveShadow = true;
-        platform.add(base);
+        body.position.y = y;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        platform.add(body);
 
-        const cushion = new THREE.Mesh(
-            new RoundedBoxGeometry(width - 0.07, 0.10, depth - 0.07, 6, 0.12),
+        // A subtle raised cushion crown gives the shelf a stuffed, soft top.
+        const crown = new THREE.Mesh(
+            new RoundedBoxGeometry(width - 0.09, 0.075, depth - 0.09, 8, Math.min(0.12, depth * 0.16)),
             greenMat
         );
-        const topY = y + 0.185;
-        cushion.position.y = topY;
-        cushion.castShadow = true;
-        cushion.receiveShadow = true;
-        platform.add(cushion);
-
-        // Individually shaded fibers soften the silhouette of the carpeted pads.
-        const fiberGeometry = new THREE.ConeGeometry(0.5, 1, 3, 1);
-        const fiberMaterial = new THREE.MeshStandardMaterial({
-            color: '#FFFFFF',
-            roughness: 1,
-            metalness: 0,
-            vertexColors: true,
-        });
-        const fibers = new THREE.InstancedMesh(fiberGeometry, fiberMaterial, tuftCount);
-        fibers.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-        const dummy = new THREE.Object3D();
-        const up = new THREE.Vector3(0, 1, 0);
-        const direction = new THREE.Vector3();
-        const rnd = rng(name.length * 731 + Math.round(width * 100));
-        const palette = ['#335533', '#41663B', '#537B46', '#638B52', '#789A61', '#91AA72'].map(c => new THREE.Color(c));
-
-        for (let i = 0; i < tuftCount; i++) {
-            const px = (rnd() - 0.5) * (width - 0.12);
-            const pz = (rnd() - 0.5) * (depth - 0.12);
-            const height = 0.018 + rnd() * 0.025;
-            direction.set((rnd() - 0.5) * 0.22, 1, (rnd() - 0.5) * 0.22).normalize();
-            dummy.position.set(px, topY + 0.05 + height * 0.5, pz);
-            dummy.quaternion.setFromUnitVectors(up, direction);
-            const fibreWidth = 0.0024 + rnd() * 0.0022;
-            dummy.scale.set(fibreWidth, height, fibreWidth);
-            dummy.updateMatrix();
-            fibers.setMatrixAt(i, dummy.matrix);
-            fibers.setColorAt(i, palette[Math.floor(rnd() * palette.length)]);
-        }
-        fibers.instanceMatrix.needsUpdate = true;
-        if (fibers.instanceColor) fibers.instanceColor.needsUpdate = true;
-        fibers.castShadow = false;
-        fibers.receiveShadow = false;
-        platform.add(fibers);
+        crown.position.y = y + 0.19;
+        crown.castShadow = true;
+        crown.receiveShadow = true;
+        platform.add(crown);
 
         platform.position.set(x, 0, z);
         group.add(platform);
-        return { platform, surfaceY: topY + 0.05 };
+        return { platform, surfaceY: y + 0.2275 };
     }
 
-    // A plush diagonal arm supports the two side platforms.
-    function addSoftSupport(from, to, radiusTop, radiusBottom) {
-        const a = new THREE.Vector3(...from);
-        const b = new THREE.Vector3(...to);
-        const direction = new THREE.Vector3().subVectors(b, a);
-        const length = direction.length();
-        const support = new THREE.Mesh(
-            new THREE.CylinderGeometry(radiusTop, radiusBottom, length, 18, 5),
+    // Thick fleece branches blend into the trunk and support the lower pads.
+    function addRoot(points, radius) {
+        const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+        const root = new THREE.Mesh(
+            new THREE.TubeGeometry(curve, 32, radius, 16, false),
             trunkMat
         );
-        support.position.copy(a).add(b).multiplyScalar(0.5);
-        support.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
-        support.castShadow = true;
-        support.receiveShadow = true;
-        group.add(support);
+        root.castShadow = true;
+        root.receiveShadow = true;
+        group.add(root);
     }
-
-    addSoftSupport([-0.28, 0.92, 0.02], [-0.78, 1.33, 0.18], 0.15, 0.20);
-    addSoftSupport([0.27, 0.76, 0.00], [0.74, 0.76, 0.18], 0.16, 0.20);
+    addRoot([
+        [-0.38, 0.96, 0.18],
+        [-0.58, 1.12, 0.24],
+        [-0.91, 1.28, 0.28],
+        [-1.12, 1.34, 0.29],
+    ], 0.18);
+    addRoot([
+        [0.36, 0.76, 0.18],
+        [0.63, 0.82, 0.24],
+        [0.92, 0.73, 0.28],
+        [1.12, 0.68, 0.30],
+    ], 0.18);
 
     const top = addPlatform({
-        name: 'top-long-green-perch',
-        width: 2.95,
-        depth: 0.82,
+        name: 'long-upper-green-pillow',
+        width: 3.55,
+        depth: 0.88,
         x: 0,
-        y: 2.61,
-        z: 0.02,
-        tuftCount: 1900,
+        y: 2.56,
+        z: 0.05,
     });
     const left = addPlatform({
-        name: 'left-middle-green-perch',
-        width: 1.42,
-        depth: 0.94,
-        x: -0.82,
-        y: 1.32,
-        z: 0.20,
-        tuftCount: 850,
+        name: 'left-middle-green-pillow',
+        width: 1.62,
+        depth: 1.02,
+        x: -1.00,
+        y: 1.25,
+        z: 0.28,
     });
     const right = addPlatform({
-        name: 'right-lower-green-perch',
-        width: 1.48,
-        depth: 0.98,
-        x: 0.80,
-        y: 0.72,
-        z: 0.23,
-        tuftCount: 900,
+        name: 'right-lower-green-pillow',
+        width: 1.72,
+        depth: 1.04,
+        x: 0.98,
+        y: 0.66,
+        z: 0.30,
     });
 
-    // Short, soft fibers on the front of the trunk recreate the dense fleece.
-    const trunkFiberGeometry = new THREE.ConeGeometry(0.5, 1, 3, 1);
-    const trunkFiberMaterial = new THREE.MeshStandardMaterial({
-        color: '#FFFFFF',
-        roughness: 1,
-        vertexColors: true,
-    });
-    const fiberCount = 5200;
-    const trunkFibers = new THREE.InstancedMesh(trunkFiberGeometry, trunkFiberMaterial, fiberCount);
-    trunkFibers.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-    const dummy = new THREE.Object3D();
-    const up = new THREE.Vector3(0, 1, 0);
-    const rnd = rng(1203);
-    const furPalette = ['#AFA28F', '#C6BBAA', '#D8CEBE', '#E7DDCE', '#F4EBDD'].map(c => new THREE.Color(c));
-    let placed = 0;
-
-    while (placed < fiberCount) {
-        const x = (rnd() - 0.5) * 0.96;
-        const y = 0.12 + rnd() * 2.58;
-        const absX = Math.abs(x);
-        const inArch = y > 0.77 && y < 1.96 && (
-            y < 1.37 ? absX < 0.325 :
-            absX < 0.325 * Math.sqrt(Math.max(0, 1 - Math.pow((y - 1.37) / 0.59, 2)))
-        );
-        if (inArch) continue;
-
-        // Keep the fibers on the visible front face and inside the curved silhouette.
-        const edge = 0.49 + 0.055 * Math.sin((y / 2.86) * Math.PI);
-        if (absX > edge) continue;
-
-        const height = 0.014 + rnd() * 0.018;
-        const direction = new THREE.Vector3((rnd() - 0.5) * 0.18, (rnd() - 0.5) * 0.12, 1).normalize();
-        dummy.position.set(x, y, 0.535).addScaledVector(direction, height * 0.5);
-        dummy.quaternion.setFromUnitVectors(up, direction);
-        const width = 0.0018 + rnd() * 0.0018;
-        dummy.scale.set(width, height, width);
-        dummy.updateMatrix();
-        trunkFibers.setMatrixAt(placed, dummy.matrix);
-        const tint = furPalette[Math.floor(rnd() * furPalette.length)].clone();
-        tint.multiplyScalar(0.92 + rnd() * 0.14);
-        trunkFibers.setColorAt(placed, tint);
-        placed++;
-    }
-    trunkFibers.instanceMatrix.needsUpdate = true;
-    if (trunkFibers.instanceColor) trunkFibers.instanceColor.needsUpdate = true;
-    trunkFibers.castShadow = false;
-    trunkFibers.receiveShadow = false;
-    group.add(trunkFibers);
-
-    addSoftShadow(group, 3.5, 2.3, 0.34, 0.012);
+    addSoftShadow(group, 3.95, 2.55, 0.30, 0.012);
 
     group.userData = {
         trunk,
@@ -1239,6 +1201,7 @@ function createCatTree() {
 
 /* =========================================================
    障子墙 + 卷轴
+
    =========================================================
 
    ========================================================= */
