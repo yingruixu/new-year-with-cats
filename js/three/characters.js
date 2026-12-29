@@ -1493,41 +1493,41 @@ export const CAT_SPECS = {
     muzzle: '#FFF9EE', accent: '#F4B85A', prop: 'match',
     width: 1.20, height: 1.54,
   },
-  nuannuan: {
-    key: 'nuannuan',
-    name: '暖暖',
-    role: '她的喵 · 被爱',
-    imageUrl: './assets/cats/nuannuan.png',
+  heitang: {
+    key: 'heitang',
+    name: '黑糖',
+    role: '黑糖',
+    imageUrl: './assets/cats/heitang.png',
     fur: '#E99B52', shade: '#C97532', light: '#F8BE7E',
     ear: '#D97C66', eye: '#9BD16F', eyeDark: '#2B291F',
     muzzle: '#F7E6C4', accent: '#FFCF86', prop: 'lantern',
     width: 1.22, height: 1.50,
   },
-  yeye: {
-    key: 'yeye',
-    name: '夜夜',
-    role: '她的喵 · 勇气',
-    imageUrl: './assets/cats/yeye.png',
+  bobo: {
+    key: 'bobo',
+    name: 'bobo',
+    role: 'bobo',
+    imageUrl: './assets/cats/bobo.png',
     fur: '#5B5656', shade: '#3F3B3B', light: '#777070',
     ear: '#B18B7E', eye: '#E4D36B', eyeDark: '#262322',
     muzzle: '#4A4646', accent: '#FFE089', prop: 'star',
     width: 1.18, height: 1.62,
   },
-  tuantuan: {
-    key: 'tuantuan',
-    name: '团团',
-    role: '她的喵 · 治愈',
-    imageUrl: './assets/cats/tuantuan.png',
+  buding: {
+    key: 'buding',
+    name: 'buding',
+    role: 'buding',
+    imageUrl: './assets/cats/buding.png',
     fur: '#F8F2E8', shade: '#DBCDB7', light: '#FFFFFF',
     ear: '#E9B8A8', eye: '#8CC5D8', eyeDark: '#262A30',
     muzzle: '#FFFFFF', accent: '#E87468', prop: 'scarf',
     width: 1.22, height: 1.44,
   },
-  huahua: {
-    key: 'huahua',
-    name: '花花',
-    role: '她的喵 · 好运',
-    imageUrl: './assets/cats/huahua.png',
+  xianbei: {
+    key: 'xianbei',
+    name: 'xianbei',
+    role: 'xianbei',
+    imageUrl: './assets/cats/xianbei.png',
     fur: '#F5E7CF', shade: '#D8C3A0', light: '#FFF8EA',
     ear: '#E8A794', eye: '#D9B64E', eyeDark: '#2A261E',
     muzzle: '#FFF9EE', accent: '#F08A7D', prop: 'sparkler',
@@ -1535,7 +1535,7 @@ export const CAT_SPECS = {
   },
 };
 
-export const CAT_ORDER = ['xiaodeng', 'nuannuan', 'yeye', 'tuantuan', 'huahua'];
+export const CAT_ORDER = ['heitang', 'bobo', 'buding', 'xiaodeng', 'xianbei'];
 
 /* =========================================================
    无图兜底：按猫特征画水彩纸偶
