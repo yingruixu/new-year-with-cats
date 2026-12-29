@@ -1353,7 +1353,7 @@ export function createKyotoRoom() {
             texture.colorSpace = THREE.SRGBColorSpace;
             texture.wrapS = THREE.MirroredRepeatWrapping;
             texture.wrapT = THREE.MirroredRepeatWrapping;
-            texture.repeat.set(6, 8);
+            texture.repeat.set(6.2, 6.0);
             texture.anisotropy = 8;
             texture.generateMipmaps = true;
             texture.minFilter = THREE.LinearMipmapLinearFilter;
