@@ -21,7 +21,7 @@ export class LanternGateChapter extends BaseChapter {
     // 坐标基于完整地板场景；两只猫分别停在猫爬架的上层和右下层平台。
     const layout = [
       // 小灯：猫爬架顶部的长绿色软垫
-      { key: 'xiaodeng', x: -3.42, z: 1.08, y: 2.91, rotY: 0.02, scale: 0.50 },
+      { key: 'xiaodeng', x: -3.42, z: 1.08, y: 3.08, rotY: 0.02, scale: 0.50 },
       // 夜夜：绿毯右侧
       { key: 'yeye', x: 1.28, z: 0.46, y: 0.075, rotY: -0.2, scale: 0.66 },
       // 暖暖：面包靠垫前
@@ -29,7 +29,7 @@ export class LanternGateChapter extends BaseChapter {
       // 团团：榻榻米茶桌边
       { key: 'tuantuan', x: -1.68, z: -0.46, y: 0.115, rotY: 0.24, scale: 0.54 },
       // 花花：猫爬架右下层绿色平台
-      { key: 'huahua', x: -1.78, z: 1.48, y: 1.09, rotY: 0.08, scale: 0.52 },
+      { key: 'huahua', x: -1.78, z: 1.48, y: 1.04, rotY: 0.08, scale: 0.52 },
     ];
 
     CAT_ORDER.forEach((key, i) => {
