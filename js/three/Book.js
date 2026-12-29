@@ -287,28 +287,35 @@ class TurningPage {
 }
 
 export class PaperBook {
-  constructor({ chapters, stamps = [] }) {
+  constructor({ chapters, stamps = [], showBook = true }) {
     this.chapters = chapters;
     this.stamps = new Set(stamps);
     this.group = new THREE.Group();
     this.group.name = 'PaperBook';
-    this.group.position.set(0, 0.04, 0.28);
+    this.hasPages = showBook;
+    this.group.position.set(0, showBook ? 0.04 : 0, showBook ? 0.28 : 0);
     this.current = 0;
     this.turn = null;
     this.idleTime = 0;
     this.onTextureSwap = null;
 
-    this.buildCover();
-    this.buildPageBlocks();
-    this.buildBasePages();
-    this.buildBinding();
-    this.buildBookmarks();
-    this.buildCornerCurl();
+    if (this.hasPages) {
+      this.buildCover();
+      this.buildPageBlocks();
+      this.buildBasePages();
+      this.buildBinding();
+      this.buildBookmarks();
+      this.buildCornerCurl();
 
-    this.turningPage = new TurningPage();
-    this.group.add(this.turningPage.group);
-
-    this.setIdleSpread(0);
+      this.turningPage = new TurningPage();
+      this.group.add(this.turningPage.group);
+      this.setIdleSpread(0);
+    } else {
+      // Keep a transform root for chapters, but render no paper, cover or binding.
+      this.turningPage = null;
+      this.leftPage = null;
+      this.rightPage = null;
+    }
   }
 
   buildCover() {
@@ -629,6 +636,7 @@ export class PaperBook {
 
   setIdleSpread(index) {
     this.current = index;
+    if (!this.hasPages) return;
     const textures = this.baseTexturesForSpread(index);
     this.leftPageMaterial.map = textures.left;
     this.rightPageMaterial.map = textures.right;
@@ -640,7 +648,7 @@ export class PaperBook {
 
   refreshStampTextures(stamps) {
     this.stamps = new Set(stamps);
-    if (this.turn) return;
+    if (!this.hasPages || this.turn) return;
     const textures = this.baseTexturesForSpread(this.current);
     this.leftPageMaterial.map = textures.left;
     this.leftPageMaterial.needsUpdate = true;
@@ -648,6 +656,7 @@ export class PaperBook {
   }
 
   startTurn(from, to, mode) {
+    if (!this.hasPages) return;
     const fromTextures = this.baseTexturesForSpread(from);
     const toTextures = this.baseTexturesForSpread(to);
     if (mode === 'forward') {
@@ -668,14 +677,14 @@ export class PaperBook {
   }
 
   setTurnProgress(progress) {
-    if (!this.turn) return;
+    if (!this.hasPages || !this.turn) return;
     const p = Math.max(0, Math.min(1, progress));
     this.turn.progress = p;
     this.turningPage.update(p, this.turn.mode);
   }
 
   completeTurn() {
-    if (!this.turn) return this.current;
+    if (!this.hasPages || !this.turn) return this.current;
     const target = this.turn.to;
     this.turn = null;
     this.turningPage.group.visible = false;
@@ -690,7 +699,7 @@ export class PaperBook {
   }
 
   cancelTurn() {
-    if (!this.turn) return this.current;
+    if (!this.hasPages || !this.turn) return this.current;
     const from = this.turn.from;
     this.turn = null;
     this.turningPage.group.visible = false;
@@ -706,7 +715,7 @@ export class PaperBook {
 
   update(dt, elapsed, reducedMotion = false) {
     this.idleTime += dt;
-    if (!this.turn && this.cornerCurl.visible) {
+    if (this.hasPages && !this.turn && this.cornerCurl.visible) {
       const pulse = reducedMotion ? 0 : Math.sin(this.idleTime * 1.5) * 0.004;
       this.cornerCurl.position.y = pulse;
       this.cornerCurl.rotation.y = Math.sin(this.idleTime * 0.7) * 0.008;
