@@ -11,10 +11,10 @@ export class LanternGateChapter extends BaseChapter {
   }
 
   init() {
-    // 薄木地板铺在双页中央，四周保留纸页边缘；无需室内墙体。
+    // The timber floor is now the complete stage; there is no paper book beneath it.
     const room = createKyotoRoom();
-    room.position.set(0, 0.005, 0.02);
-    room.scale.setScalar(0.78);
+    room.position.set(0, 0, 0.02);
+    room.scale.setScalar(1.0);
     this.group.add(room);
     this.room = room;
 
@@ -61,7 +61,7 @@ export class LanternGateChapter extends BaseChapter {
       this.cats.push({ group: cat, parts, data: catData, pos });
     });
 
-    this.ctx.setPrompt('点一点书页上的小猫，收下它的新年祝福。');
+    this.ctx.setPrompt('点一点地板上的小猫，收下它的新年祝福。');
   }
 
   update(elapsed) {
