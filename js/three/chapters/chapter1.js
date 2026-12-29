@@ -18,18 +18,22 @@ export class LanternGateChapter extends BaseChapter {
     this.group.add(room);
     this.room = room;
 
-    // 坐标基于完整地板场景；两只猫分别停在猫爬架的上层和右下层平台。
+    // Positions are transformed with the tower's own rotation and scale.
+    // A charcoal cat rests near the left end of the long top perch; the cream cat
+    // sits on the lower-right green cushion, matching the supplied reference.
+    const towerOrigin = { x: -2.65, z: 1.0, rotation: 0.42, scale: 1.08 };
+    const towerPoint = (x, z) => ({
+      x: towerOrigin.x + towerOrigin.scale * (Math.cos(towerOrigin.rotation) * x + Math.sin(towerOrigin.rotation) * z),
+      z: towerOrigin.z + towerOrigin.scale * (-Math.sin(towerOrigin.rotation) * x + Math.cos(towerOrigin.rotation) * z),
+    });
+    const topCat = towerPoint(-1.08, 0.02);
+    const lowerCat = towerPoint(0.98, 0.30);
     const layout = [
-      // 小灯：猫爬架顶部的长绿色软垫
-      { key: 'xiaodeng', x: -3.42, z: 1.08, y: 3.08, rotY: 0.02, scale: 0.50 },
-      // 夜夜：绿毯右侧
+      { key: 'xiaodeng', ...topCat, y: 0.01 + towerOrigin.scale * 2.7875, rotY: towerOrigin.rotation, scale: 0.50 },
       { key: 'yeye', x: 1.28, z: 0.46, y: 0.075, rotY: -0.2, scale: 0.66 },
-      // 暖暖：面包靠垫前
       { key: 'nuannuan', x: 1.84, z: -0.82, y: 0.025, rotY: -0.28, scale: 0.56 },
-      // 团团：榻榻米茶桌边
       { key: 'tuantuan', x: -1.68, z: -0.46, y: 0.115, rotY: 0.24, scale: 0.54 },
-      // 花花：猫爬架右下层绿色平台
-      { key: 'huahua', x: -1.78, z: 1.48, y: 1.04, rotY: 0.08, scale: 0.52 },
+      { key: 'huahua', ...lowerCat, y: 0.01 + towerOrigin.scale * 0.8875, rotY: towerOrigin.rotation, scale: 0.52 },
     ];
 
     CAT_ORDER.forEach((key, i) => {
