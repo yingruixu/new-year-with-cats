@@ -1029,12 +1029,12 @@ function createCatTree() {
     // A true arch-shaped opening. The path winds opposite to the outer
     // contour so ExtrudeGeometry cuts the cave rather than filling it.
     const caveHole = new THREE.Path();
-    caveHole.moveTo(-0.34, 0.83);
-    caveHole.quadraticCurveTo(0, 0.74, 0.34, 0.83);
-    caveHole.lineTo(0.34, 1.55);
-    caveHole.bezierCurveTo(0.34, 1.91, 0.18, 2.14, 0, 2.14);
-    caveHole.bezierCurveTo(-0.18, 2.14, -0.34, 1.91, -0.34, 1.55);
-    caveHole.lineTo(-0.34, 0.83);
+    caveHole.moveTo(-0.34, 1.18);
+    caveHole.quadraticCurveTo(0, 1.10, 0.34, 1.18);
+    caveHole.lineTo(0.34, 1.58);
+    caveHole.bezierCurveTo(0.34, 1.89, 0.18, 2.08, 0, 2.08);
+    caveHole.bezierCurveTo(-0.18, 2.08, -0.34, 1.89, -0.34, 1.58);
+    caveHole.lineTo(-0.34, 1.18);
     caveHole.closePath();
     trunkShape.holes.push(caveHole);
 
@@ -1054,11 +1054,11 @@ function createCatTree() {
 
     // Recessed dark cave interior, set behind the opening.
     const caveInsideShape = new THREE.Shape();
-    caveInsideShape.moveTo(-0.30, 0.87);
-    caveInsideShape.quadraticCurveTo(0, 0.80, 0.30, 0.87);
-    caveInsideShape.lineTo(0.30, 1.53);
-    caveInsideShape.bezierCurveTo(0.30, 1.88, 0.16, 2.08, 0, 2.08);
-    caveInsideShape.bezierCurveTo(-0.16, 2.08, -0.30, 1.88, -0.30, 1.53);
+    caveInsideShape.moveTo(-0.30, 1.22);
+    caveInsideShape.quadraticCurveTo(0, 1.15, 0.30, 1.22);
+    caveInsideShape.lineTo(0.30, 1.57);
+    caveInsideShape.bezierCurveTo(0.30, 1.85, 0.15, 2.02, 0, 2.02);
+    caveInsideShape.bezierCurveTo(-0.15, 2.02, -0.30, 1.85, -0.30, 1.57);
     caveInsideShape.closePath();
     const caveBack = new THREE.Mesh(
         new THREE.ShapeGeometry(caveInsideShape, 32),
@@ -1070,13 +1070,13 @@ function createCatTree() {
     // Fleece-covered inner arch rim. It follows the opening's curve instead
     // of outlining it with a hard trim.
     const archCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.34, 0.86, 0.555),
-        new THREE.Vector3(-0.34, 1.55, 0.555),
-        new THREE.Vector3(-0.27, 1.91, 0.555),
-        new THREE.Vector3(0, 2.14, 0.555),
-        new THREE.Vector3(0.27, 1.91, 0.555),
-        new THREE.Vector3(0.34, 1.55, 0.555),
-        new THREE.Vector3(0.34, 0.86, 0.555),
+        new THREE.Vector3(-0.34, 1.20, 0.555),
+        new THREE.Vector3(-0.34, 1.58, 0.555),
+        new THREE.Vector3(-0.27, 1.88, 0.555),
+        new THREE.Vector3(0, 2.08, 0.555),
+        new THREE.Vector3(0.27, 1.88, 0.555),
+        new THREE.Vector3(0.34, 1.58, 0.555),
+        new THREE.Vector3(0.34, 1.20, 0.555),
     ]);
     const archRim = new THREE.Mesh(
         new THREE.TubeGeometry(archCurve, 36, 0.055, 12, false),
@@ -1120,7 +1120,7 @@ function createCatTree() {
 
         // A subtle raised cushion crown gives the shelf a stuffed, soft top.
         const crown = new THREE.Mesh(
-            new RoundedBoxGeometry(width - 0.09, 0.075, depth - 0.09, 8, Math.min(0.12, depth * 0.16)),
+            new RoundedBoxGeometry(width - 0.09, 0.075, depth - 0.09, 8, 0.035),
             greenMat
         );
         crown.position.y = y + 0.19;
