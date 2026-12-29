@@ -1584,7 +1584,7 @@ export function createKyotoRoom() {
     /* 8. 绒布猫爬架：左前，拱形猫洞 + 绿色绒面平台 */
     const catTree = createCatTree();
     catTree.position.set(-3.0, 0.01, -2.38);
-    catTree.rotation.y = -0.035;
+    catTree.rotation.y = -0.12;
     catTree.scale.setScalar(0.92);
     room.add(catTree);
 
