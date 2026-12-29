@@ -2,8 +2,12 @@ import { BookScene } from './three/BookScene.js';
 import { CHAPTERS } from './data/chapters.js';
 
 const bgImg = document.getElementById('bg-img');
-const bgFallbacks = ['./assets/backgrounds/scene.png', './bg.jpg', './assets/backgrounds/bg.jpg'];
+const bgFallbacks = ['./assets/backgrounds/scene.png', './assets/backgrounds/storybook-sky.svg', './assets/backgrounds/scene-01-meadow.svg'];
 let bgIdx = 0;
+bgImg?.addEventListener('load', () => {
+  bgImg.style.display = 'block';
+  bgImg.style.opacity = '1';
+});
 bgImg?.addEventListener('error', () => {
   bgIdx++;
   if (bgIdx < bgFallbacks.length) bgImg.src = bgFallbacks[bgIdx];
