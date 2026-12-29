@@ -11,9 +11,9 @@ export class LanternGateChapter extends BaseChapter {
   }
 
   init() {
-    // 缩放 0.78，保证 7.2 宽的房间完整收进双页
+    // 薄木地板铺在双页中央，四周保留纸页边缘；无需室内墙体。
     const room = createKyotoRoom();
-    room.position.set(0, 0.015, 0.02);
+    room.position.set(0, 0.005, 0.02);
     room.scale.setScalar(0.78);
     this.group.add(room);
     this.room = room;
