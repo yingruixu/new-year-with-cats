@@ -4,8 +4,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 /* =========================================================
    尺寸：适配立体书双页（总宽约 9.1）
    ========================================================= */
-const ROOM_W = 7.2;
-const ROOM_D = 4.4;
+const ROOM_W = 10.2;
+const ROOM_D = 6.45;
 const WALL_H = 3.05;
 
 /* =========================================================
@@ -140,7 +140,7 @@ function createWoodFloorMaps() {
     const hg = heightC.getContext('2d');
     const rg = roughC.getContext('2d');
 
-    cg.fillStyle = '#C99A68';
+    cg.fillStyle = '#9A8270';
     cg.fillRect(0, 0, W, H);
     hg.fillStyle = '#808080';
     hg.fillRect(0, 0, W, H);
@@ -150,9 +150,9 @@ function createWoodFloorMaps() {
     const plankH = 148;
     for (let y = 0; y < H; y += plankH) {
         const tone = rnd();
-        const r = 192 + tone * 28;
-        const g = 146 + tone * 22;
-        const b = 102 + tone * 18;
+        const r = 132 + tone * 28;
+        const g = 108 + tone * 25;
+        const b = 90 + tone * 22;
 
         cg.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
         cg.fillRect(0, y, W, plankH - 4);
@@ -172,8 +172,8 @@ function createWoodFloorMaps() {
             const alpha = 0.05 + rnd() * 0.09;
 
             cg.strokeStyle = rnd() > 0.5
-                ? `rgba(94,58,26,${alpha})`
-                : `rgba(255,230,190,${alpha * 0.8})`;
+                ? `rgba(68,48,36,${alpha})`
+                : `rgba(236,224,210,${alpha * 0.8})`;
             cg.lineWidth = 0.8 + rnd() * 2;
             cg.beginPath();
             cg.moveTo(0, yy);
@@ -1337,42 +1337,51 @@ export function createKyotoRoom() {
     const breadMaps = createBreadMaps();
     const barkMaps = createBarkMaps();
 
-    /* 2. 木地板：清漆微反射 */
-    const floorMat = makePBR(floorMaps, {
-        roughness: 0.9,
-        normalScale: 0.48,
-        clearcoat: 0.035,
-        clearcoatRoughness: 0.78,
-        envMapIntensity: 0.42,
-    });
-
-    // 2K scanned wood PBR maps: color, OpenGL normal and roughness.
-    attachScannedPBR(floorMat, 'WoodFloor070_2K-JPG', {
-        repeat: [2.35, 1.5],
-        anisotropy: 8,
-        normalScale: 0.62,
-    });
-
-    // A thin timber sheet rests directly over the open book pages.
-    // The surrounding paper margins remain visible as part of the pop-up book.
-    const floorBaseMat = new THREE.MeshStandardMaterial({
-        color: '#755033',
+    /* 2. Photo-matched timber flooring across the full scene */
+    const floorMat = new THREE.MeshStandardMaterial({
         map: floorMaps.map,
-        roughness: 0.92,
+        roughness: 0.94,
         metalness: 0,
+        envMapIntensity: 0.18,
     });
-    const floorBase = new THREE.Mesh(
-        new RoundedBoxGeometry(ROOM_W + 0.08, 0.045, ROOM_D + 0.08, 3, 0.045),
-        floorBaseMat
+
+    // This albedo is cropped from the user's reference photo: neutral warm-grey
+    // wood, long horizontal grain and the original plank seams.
+    new THREE.TextureLoader().load(
+        './assets/materials/wood-floor-reference.svg',
+        (texture) => {
+            texture.colorSpace = THREE.SRGBColorSpace;
+            texture.wrapS = THREE.MirroredRepeatWrapping;
+            texture.wrapT = THREE.MirroredRepeatWrapping;
+            texture.repeat.set(6, 8);
+            texture.anisotropy = 8;
+            texture.generateMipmaps = true;
+            texture.minFilter = THREE.LinearMipmapLinearFilter;
+            floorMat.map = texture;
+            floorMat.needsUpdate = true;
+        },
+        undefined,
+        (error) => console.warn('Reference wood texture failed to load; using procedural fallback.', error)
     );
-    floorBase.position.y = -0.022;
+
+    // A narrow solid timber edge gives the floor natural thickness, without
+    // any book cover, paper stack, page seam or gold trim.
+    const floorBase = new THREE.Mesh(
+        new RoundedBoxGeometry(ROOM_W + 0.08, 0.055, ROOM_D + 0.08, 4, 0.035),
+        new THREE.MeshStandardMaterial({
+            color: '#806B59',
+            roughness: 0.97,
+            metalness: 0,
+        })
+    );
+    floorBase.position.y = -0.03;
     floorBase.receiveShadow = true;
     floorBase.castShadow = false;
     room.add(floorBase);
 
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_D), floorMat);
     floor.rotation.x = -Math.PI / 2;
-    floor.position.y = 0.002;
+    floor.position.y = 0.001;
     floor.receiveShadow = true;
     room.add(floor);
 
@@ -1382,7 +1391,7 @@ export function createKyotoRoom() {
     room.add(tatami);
 
     /* 6. 绿色长毛圆毯：中右前 */
-    const rug = createGreenRug(rugMaps, 1.36);
+    const rug = createGreenRug(rugMaps, 1.72);
     rug.position.set(0.72, 0.002, 0.36);
     room.add(rug);
 
