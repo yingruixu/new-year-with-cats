@@ -200,33 +200,21 @@ export class BookScene {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 0.86;
     this.renderer.setClearColor(0x000000, 0);
+    this.renderer.setClearAlpha(0);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   }
 
   initPostProcessing() {
-    const w = this.canvas.clientWidth || window.innerWidth;
-    const h = this.canvas.clientHeight || window.innerHeight;
-
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
-    this.composer.setSize(w, h);
-
-    this.renderPass = new RenderPass(this.scene, this.camera);
-    this.composer.addPass(this.renderPass);
-
-    this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(w, h),
-      0.42, // 强度：不要太高，避免整屋发白
-      0.65, // 半径
-      0.82  // 阈值：只有窗光、灯笼、高光泛光
-    );
-    this.composer.addPass(this.bloomPass);
-
-    this.outputPass = new OutputPass();
-    this.composer.addPass(this.outputPass);
+    // Render directly to the alpha-enabled canvas. This preserves the CSS
+    // storybook background behind the 3D book instead of compositing an opaque
+    // post-processing buffer over it.
+    this.composer = null;
+    this.renderPass = null;
+    this.bloomPass = null;
+    this.outputPass = null;
   }
 
   initScene() {
@@ -248,10 +236,10 @@ export class BookScene {
   }
 
   initLights() {
-    const hemi = new THREE.HemisphereLight('#9FC2FF', '#2A2018', 0.95);
+    const hemi = new THREE.HemisphereLight('#9FC2FF', '#2A2018', 0.58);
     this.scene.add(hemi);
 
-    const key = new THREE.DirectionalLight('#FFD39A', 2.15);
+    const key = new THREE.DirectionalLight('#FFD39A', 1.18);
     key.position.set(-5.8, 10.5, 6.8);
     key.target.position.set(0.2, 0, -0.2);
     key.castShadow = !this.isLowPower;
@@ -268,22 +256,22 @@ export class BookScene {
     this.scene.add(key, key.target);
     this.keyLight = key;
 
-    const fill = new THREE.DirectionalLight('#7FA8E0', 0.6);
+    const fill = new THREE.DirectionalLight('#7FA8E0', 0.24);
     fill.position.set(7, 5, 3.4);
     fill.target.position.set(0, 0.6, 0);
     this.scene.add(fill, fill.target);
 
-    const frontFill = new THREE.DirectionalLight('#F5D9B2', 0.38);
+    const frontFill = new THREE.DirectionalLight('#F5D9B2', 0.14);
     frontFill.position.set(-1, 2.4, 9);
     frontFill.target.position.set(0, 0.3, 0);
     this.scene.add(frontFill, frontFill.target);
 
-    const rim = new THREE.DirectionalLight('#FFB66E', 0.62);
+    const rim = new THREE.DirectionalLight('#FFB66E', 0.22);
     rim.position.set(1, 3.5, -8);
     rim.target.position.set(0, 0.8, 0);
     this.scene.add(rim, rim.target);
 
-    const ambient = new THREE.AmbientLight('#33405F', 0.2);
+    const ambient = new THREE.AmbientLight('#33405F', 0.12);
     this.scene.add(ambient);
   }
 
