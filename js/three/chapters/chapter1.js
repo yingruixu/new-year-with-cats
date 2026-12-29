@@ -61,7 +61,7 @@ export class LanternGateChapter extends BaseChapter {
       this.cats.push({ group: cat, parts, data: catData, pos });
     });
 
-    this.ctx.setPrompt('点一点房间里的任意一只小猫，收下它的新年祝福。');
+    this.ctx.setPrompt('点一点书页上的小猫，收下它的新年祝福。');
   }
 
   update(elapsed) {
