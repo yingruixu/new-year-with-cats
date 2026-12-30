@@ -11,8 +11,8 @@ $files = @(
         Url  = "$base/jpg/4k/curly_teddy_natural/curly_teddy_natural_diff_4k.jpg"
     },
     @{
-        Name = "curly_teddy_natural_nor_gl_4k.jpg"
-        Url  = "$base/jpg/4k/curly_teddy_natural/curly_teddy_natural_nor_gl_4k.jpg"
+        Name = "curly_teddy_natural_nor_gl_4k.png"
+        Url  = "$base/png/4k/curly_teddy_natural/curly_teddy_natural_nor_gl_4k.png"
     },
     @{
         Name = "curly_teddy_natural_rough_4k.jpg"
