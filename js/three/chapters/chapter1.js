@@ -3,6 +3,7 @@ import { BaseChapter } from './base.js';
 import { makeCat, CAT_ORDER } from '../characters.js';
 import { CATS } from '../../data/chapters.js';
 import { createKyotoRoom, updateKyotoRoom } from '../kyotoRoom.js';
+import { createMatchReveal } from '../matchReveal.js';
 
 export class LanternGateChapter extends BaseChapter {
   constructor(data, index, ctx) {
@@ -55,7 +56,17 @@ export class LanternGateChapter extends BaseChapter {
       this.cats.push({ group: cat, parts, data: catData, pos });
     });
 
-    this.ctx.setPrompt('点一点地板上的小猫，收下它的新年祝福。');
+    this.ctx.setPrompt('擦亮火柴，看看灯下是谁。');
+    this.reveal = createMatchReveal(
+      room,
+      () => this.ctx.setPrompt('点一点小猫，收下它的新年祝福。'),
+      () => this.ctx.setPrompt('擦亮火柴，看看灯下是谁。'),
+    );
+  }
+
+  setFold(amount) {
+    super.setFold(amount);
+    this.reveal?.setActive(amount < 0.5);
   }
 
   update(elapsed) {

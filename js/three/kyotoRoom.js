@@ -1684,6 +1684,124 @@ function createKeroseneHeater() {
     return group;
 }
 
+/* 树桩凳 */
+function createLogStump() {
+    const group = new THREE.Group();
+    group.name = 'LogStump';
+    const rnd = rng(5501);
+    const bark = paint(1024, 256, (g, w, h) => {
+        g.fillStyle = '#4A3B31';
+        g.fillRect(0, 0, w, h);
+        const tones = ['#8C7B6D', '#6F5E52', '#A39283', '#786355', '#2E241E'];
+        for (let i = 0; i < 1300; i++) {
+            g.fillStyle = tones[Math.floor(rnd() * tones.length)];
+            g.fillRect(rnd() * w, rnd() * h - 30, 4 + rnd() * 16, 18 + rnd() * 75);
+        }
+    });
+    const rings = paint(512, 512, (g) => {
+        g.fillStyle = '#E0B988';
+        g.fillRect(0, 0, 512, 512);
+        g.fillStyle = '#C69270';
+        g.beginPath();
+        g.arc(256, 256, 195, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = 'rgba(120,70,40,0.3)';
+        for (let r = 8; r < 245; r += 7 + rnd() * 5) {
+            g.lineWidth = 1 + rnd() * 2;
+            g.beginPath();
+            g.ellipse(256, 256, r, r * (0.95 + rnd() * 0.05), 0, 0, Math.PI * 2);
+            g.stroke();
+        }
+        g.strokeStyle = '#8A5A3A';
+        g.lineWidth = 8;
+        g.beginPath();
+        g.arc(256, 256, 251, 0, Math.PI * 2);
+        g.stroke();
+    });
+    const side = new THREE.CylinderGeometry(0.58, 0.6, 0.46, 160, 16, true);
+    const p = side.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+        const a = Math.atan2(p.getX(i), p.getZ(i));
+        const k = 1 + Math.sin(a * 41 + Math.sin(a * 7) * 3) * 0.014 + (rnd() - 0.5) * 0.022;
+        p.setXYZ(i, p.getX(i) * k, p.getY(i), p.getZ(i) * k);
+    }
+    side.computeVertexNormals();
+    const trunk = new THREE.Mesh(side, new THREE.MeshStandardMaterial({ map: bark, roughness: 1 }));
+    trunk.position.y = 0.23;
+    const top = new THREE.Mesh(new THREE.CircleGeometry(0.585, 96),
+        new THREE.MeshStandardMaterial({ map: rings, roughness: 0.8 }));
+    top.rotation.x = -Math.PI / 2;
+    top.position.y = 0.461;
+    for (const mesh of [trunk, top]) {
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+    }
+    addSoftShadow(group, 1.5, 1.5, 0.3, 0.012);
+    return group;
+}
+
+/* 圆形木框猫抓板 */
+function createCatScratcher() {
+    const group = new THREE.Group();
+    group.name = 'CatScratcher';
+    const rnd = rng(6601);
+    const planks = paint(1024, 256, (g, w, h) => {
+        const tones = ['#D4A87A', '#C9986C', '#DDB78B', '#CF9F74'];
+        for (let x = 0; x < w;) {
+            const width = 28 + rnd() * 50;
+            g.fillStyle = tones[Math.floor(rnd() * 4)];
+            g.fillRect(x, 0, width, h);
+            x += width;
+        }
+        g.fillStyle = 'rgba(120,75,40,0.18)';
+        for (let i = 0; i < 1600; i++) g.fillRect(rnd() * w, rnd() * h, 1.5, 6 + rnd() * 24);
+    });
+    const corrugated = paint(1024, 1024, (g) => {
+        g.fillStyle = '#A98E6E';
+        g.fillRect(0, 0, 1024, 1024);
+        for (let r = 10; r < 512; r += 15) {
+            g.strokeStyle = '#D0B794';
+            g.lineWidth = 3;
+            g.beginPath();
+            g.arc(512, 512, r, 0, Math.PI * 2);
+            g.stroke();
+            g.strokeStyle = '#6F573F';
+            g.lineWidth = 7;
+            g.setLineDash([5, 6]);
+            g.beginPath();
+            g.arc(512, 512, r + 7, 0, Math.PI * 2);
+            g.stroke();
+            g.setLineDash([]);
+        }
+    });
+    const wood = new THREE.MeshStandardMaterial({ map: planks, roughness: 0.65, side: THREE.DoubleSide });
+    const add = (geometry, material) => {
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+        return mesh;
+    };
+    add(new THREE.CylinderGeometry(0.78, 0.78, 0.4, 96, 1, true), wood).position.y = 0.2;
+    add(new THREE.RingGeometry(0.735, 0.78, 96), wood).rotation.x = -Math.PI / 2;
+    group.children[1].position.y = 0.4;
+    const liner = add(new THREE.CylinderGeometry(0.735, 0.735, 0.07, 96, 1, true),
+        new THREE.MeshStandardMaterial({ color: '#E8E4DC', side: THREE.DoubleSide }));
+    liner.position.y = 0.365;
+    // 浅碟形瓦楞纸面
+    const dish = new THREE.RingGeometry(0.001, 0.735, 96, 24);
+    const p = dish.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+        const r = Math.hypot(p.getX(i), p.getY(i)) / 0.735;
+        p.setZ(i, 0.2 + 0.15 * r * r);
+    }
+    dish.computeVertexNormals();
+    add(dish, new THREE.MeshStandardMaterial({ map: corrugated, roughness: 1 })).rotation.x = -Math.PI / 2;
+    addSoftShadow(group, 1.9, 1.9, 0.28, 0.012);
+    return group;
+}
+
 /* =========================================================
    主构建：京都室内精致立体箱庭
    ========================================================= */
@@ -1781,7 +1899,16 @@ export function createKyotoRoom() {
     heater.rotation.y = -0.3;
     room.add(heater);
 
+    /* 12. 树桩（左前）与猫抓板（右前） */
+    const stump = createLogStump();
+    stump.position.set(-3.35, 0.005, 1.15);
+    const scratcher = createCatScratcher();
+    scratcher.position.set(3.15, 0.005, 1.05);
+    room.add(stump, scratcher);
+
     room.userData = {
+        stump,
+        scratcher,
         fireflies,
         lanternLight,
         heater,
