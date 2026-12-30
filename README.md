@@ -41,7 +41,7 @@ The Kyoto room now supports scanned 2K PBR maps for the wooden floor and green r
 
 The photo-derived floor texture is included in `assets/materials/wood-floor-reference.svg`. See [assets/materials/README.md](assets/materials/README.md) for all optional PBR map installers.
 
-The cat tree uses a deliberately simplified single-arch form to avoid misaligned openings. Its cream and moss-green upholstery uses scanned Curly Teddy Natural PBR maps (diffuse, OpenGL normal, roughness and displacement-as-bump); the experimental GPU shell-fur layer has been removed to avoid a hard, layered appearance. Install the maps on Windows with:
+The cat tree uses one small centered arch (0.40 × 0.82 scene units) and avoids misaligned extra doorways. Its cream and moss-green upholstery uses scanned Curly Teddy Natural PBR maps plus short tapered instanced pile fibers placed directly on visible mesh surfaces. The texture scale is enlarged for the scene camera so the scanned curls remain visible at normal viewing size. Install the maps on Windows with:
 
 ```powershell
 .\scripts\download-curly-teddy-materials.ps1
