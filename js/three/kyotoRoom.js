@@ -982,114 +982,365 @@ function createPlushMaps(base, highlight, shadow, seed = 1) {
 
 function createCatTree() {
     const group = new THREE.Group();
-    group.name = 'ReferenceMatchedPlushTreeCatTower';
-    const creamMaps = createPlushMaps('#D8CABB', '#F4EBDD', '#AFA08E', 1501);
-    const greenMaps = createPlushMaps('#536B3E', '#91A574', '#354A2D', 1502);
-    const caramelMaps = createPlushMaps('#98613D', '#C18A5E', '#70452D', 1503);
-    const creamMat = makePBR(creamMaps, { roughness:1, normalScale:0.48, sheen:0.96, sheenRoughness:1, sheenColor:'#F4EBDD', envMapIntensity:0.04 });
-    const greenMat = makePBR(greenMaps, { roughness:1, normalScale:0.42, sheen:0.98, sheenRoughness:1, sheenColor:'#B4C69A', envMapIntensity:0.035 });
-    const caramelMat = makePBR(caramelMaps, { roughness:1, normalScale:0.46, sheen:0.94, sheenRoughness:1, sheenColor:'#D4A47D', envMapIntensity:0.035 });
+    group.name = 'ThreeViewPlushCatTree';
 
-    // Soft rounded green foot pad, clearly visible around the stump.
-    const foot = new THREE.Mesh(new RoundedBoxGeometry(2.42,0.24,1.82,12,0.115),greenMat);
-    foot.name='wide-rounded-green-plush-foot'; foot.position.set(0.02,0.12,0.02);
-    foot.castShadow=true; foot.receiveShadow=true; group.add(foot);
+    const creamFallback = createPlushMaps('#D8CABB', '#F4EBDD', '#AFA08E', 1501);
+    const greenFallback = createPlushMaps('#6E8C50', '#A8C77B', '#435E32', 1502);
+    const caramelFallback = createPlushMaps('#98613D', '#C18A5E', '#70452D', 1503);
 
-    // One broad upright stump with subtle taper and twisted fleece fluting.
-    const trunkHeight=2.72, radialSegments=192, heightSegments=144;
-    const profile=[[0,0.66],[0.12,0.69],[0.38,0.64],[0.78,0.59],[1.18,0.565],[1.58,0.57],[1.98,0.59],[2.35,0.61],[2.62,0.61],[2.72,0.57]];
-    const radiusAt=(y)=>{
-        for(let i=0;i<profile.length-1;i++){const [y0,r0]=profile[i],[y1,r1]=profile[i+1];if(y<=y1){const t=THREE.MathUtils.clamp((y-y0)/(y1-y0),0,1),s=t*t*(3-2*t);return THREE.MathUtils.lerp(r0,r1,s);}}
-        return profile[profile.length-1][1];
+    const makeFabric = (maps, tint, sheenColor) => {
+        const material = makePBR(maps, {
+            roughness: 1,
+            normalScale: 0.42,
+            sheen: 0.82,
+            sheenRoughness: 0.95,
+            sheenColor,
+            envMapIntensity: 0.08,
+        });
+        material.color.set(tint);
+        return material;
     };
-    const openings=[
-        {cx:-0.015,bottom:1.37,spring:1.78,top:2.18,half:0.34},
-        {cx:0.39,bottom:0.43,spring:0.91,top:1.28,half:0.275},
+
+    const fabricFamilies = {
+        cream: { tint: '#FFFFFF', materials: [] },
+        green: { tint: '#9DBB72', materials: [] },
+        caramel: { tint: '#A96F49', materials: [] },
+    };
+
+    const creamMat = makeFabric(creamFallback, '#FFFFFF', '#F4EBDD');
+    const greenMat = makeFabric(greenFallback, '#9DBB72', '#BBD69A');
+    const caramelMat = makeFabric(caramelFallback, '#A96F49', '#D4A47D');
+    fabricFamilies.cream.materials.push(creamMat);
+    fabricFamilies.green.materials.push(greenMat);
+    fabricFamilies.caramel.materials.push(caramelMat);
+
+    // Fine micro-loop mask used by the GPU shell layer shader.
+    const furMaskCanvas = createCanvas(1024, 1024);
+    const furMaskCtx = furMaskCanvas.getContext('2d');
+    const furRandom = rng(98521);
+    furMaskCtx.fillStyle = '#000000';
+    furMaskCtx.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 42000; i++) {
+        const x = furRandom() * 1024;
+        const y = furRandom() * 1024;
+        const len = 2.4 + furRandom() * 6.5;
+        const angle = furRandom() * Math.PI * 2;
+        const curl = (furRandom() - 0.5) * 1.6;
+        const alpha = 0.48 + furRandom() * 0.52;
+        furMaskCtx.strokeStyle = 'rgba(255,255,255,' + alpha + ')';
+        furMaskCtx.lineWidth = 0.85 + furRandom() * 1.65;
+        furMaskCtx.lineCap = 'round';
+        furMaskCtx.beginPath();
+        furMaskCtx.moveTo(x, y);
+        furMaskCtx.bezierCurveTo(
+            x + Math.cos(angle) * len * 0.34,
+            y + Math.sin(angle) * len * 0.34 + curl,
+            x + Math.cos(angle) * len * 0.72 - curl,
+            y + Math.sin(angle) * len * 0.72,
+            x + Math.cos(angle) * len,
+            y + Math.sin(angle) * len
+        );
+        furMaskCtx.stroke();
+    }
+    const furMask = makeTexture(furMaskCanvas, { srgb: false, repeat: [1, 1], anisotropy: 8 });
+
+    function addFurShells(mesh, family, options = {}) {
+        const length = options.length ?? 0.014;
+        const shellCount = options.shells ?? 9;
+        const uvScale = options.uvScale ?? 3.2;
+        const geometry = mesh.geometry.clone();
+        const layerValues = new Float32Array(shellCount);
+        for (let i = 0; i < shellCount; i++) layerValues[i] = (i + 1) / shellCount;
+        geometry.setAttribute('furLayer', new THREE.InstancedBufferAttribute(layerValues, 1));
+
+        const shellMaterial = family.materials[0].clone();
+        shellMaterial.side = THREE.DoubleSide;
+        shellMaterial.depthWrite = true;
+        shellMaterial.onBeforeCompile = (shader) => {
+            shader.uniforms.uFurMask = { value: furMask };
+            shader.uniforms.uFurLength = { value: length };
+            shader.uniforms.uFurUvScale = { value: new THREE.Vector2(uvScale, uvScale) };
+            shader.vertexShader = shader.vertexShader
+                .replace(
+                    '#include <common>',
+                    '#include <common>\nattribute float furLayer;\nvarying float vFurLayer;\nvarying vec2 vFurUv;\nuniform float uFurLength;'
+                )
+                .replace(
+                    '#include <begin_vertex>',
+                    '#include <begin_vertex>\nvFurLayer = furLayer;\nvFurUv = uv;\ntransformed += normalize(objectNormal) * uFurLength * furLayer;'
+                );
+            shader.fragmentShader = shader.fragmentShader
+                .replace(
+                    '#include <common>',
+                    '#include <common>\nvarying float vFurLayer;\nvarying vec2 vFurUv;\nuniform sampler2D uFurMask;\nuniform vec2 uFurUvScale;'
+                )
+                .replace(
+                    '#include <map_fragment>',
+                    '#include <map_fragment>\nfloat furPattern = texture2D(uFurMask, vFurUv * uFurUvScale).r;\nfloat furCutoff = mix(0.06, 0.88, vFurLayer);\nif (furPattern < furCutoff) discard;\ndiffuseColor.rgb *= mix(0.91, 1.045, vFurLayer);'
+                );
+        };
+        shellMaterial.customProgramCacheKey = () => 'curly-teddy-shell-fur-v1';
+
+        const shellMesh = new THREE.InstancedMesh(geometry, shellMaterial, shellCount);
+        const identity = new THREE.Matrix4();
+        for (let i = 0; i < shellCount; i++) shellMesh.setMatrixAt(i, identity);
+        shellMesh.instanceMatrix.needsUpdate = true;
+        shellMesh.castShadow = false;
+        shellMesh.receiveShadow = true;
+        shellMesh.frustumCulled = false;
+        shellMesh.renderOrder = 1;
+        shellMesh.name = String(mesh.name || 'plush') + '-fur-shells';
+        mesh.add(shellMesh);
+        family.materials.push(shellMaterial);
+        return shellMesh;
+    }
+
+    function addPlush(geometry, material, family, name, position, options = {}) {
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.name = name;
+        mesh.position.set(position[0], position[1], position[2]);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+        addFurShells(mesh, family, options);
+        return mesh;
+    }
+
+    // The local arch plane faces +Z. Rotate it to form side-facing tunnels.
+    function makeArchPortal(width, height, depth, material, name) {
+        const portal = new THREE.Group();
+        portal.name = name;
+        const half = width / 2;
+        const spring = height - half * 0.88;
+        const shape = new THREE.Shape();
+        shape.moveTo(-half, 0);
+        shape.lineTo(half, 0);
+        shape.lineTo(half, spring);
+        shape.bezierCurveTo(half, spring + (height - spring) * 0.78, half * 0.55, height, 0, height);
+        shape.bezierCurveTo(-half * 0.55, height, -half, spring + (height - spring) * 0.78, -half, spring);
+        shape.closePath();
+
+        const dark = new THREE.Mesh(
+            new THREE.ShapeGeometry(shape, 36),
+            new THREE.MeshBasicMaterial({ color: '#17140F', side: THREE.DoubleSide })
+        );
+        dark.name = name + '-dark-recess';
+        dark.position.z = -depth * 0.5;
+        portal.add(dark);
+
+        const points = [
+            new THREE.Vector3(-half, 0.02, depth * 0.5),
+            new THREE.Vector3(-half, spring, depth * 0.5),
+        ];
+        for (let i = 0; i <= 24; i++) {
+            const t = i / 24;
+            const theta = Math.PI - Math.PI * t;
+            points.push(new THREE.Vector3(
+                Math.cos(theta) * half,
+                spring + Math.sin(theta) * (height - spring),
+                depth * 0.5
+            ));
+        }
+        points.push(new THREE.Vector3(half, 0.02, depth * 0.5));
+        const lip = new THREE.Mesh(
+            new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 72, 0.065, 12, false),
+            material
+        );
+        lip.name = name + '-fleece-rim';
+        lip.castShadow = true;
+        portal.add(lip);
+        return portal;
+    }
+
+    function addRopeScratcher(x, yTop, z) {
+        const ropeGroup = new THREE.Group();
+        ropeGroup.name = 'hanging-sisal-scratcher-with-tassel';
+        const ropeMat = new THREE.MeshStandardMaterial({ color: '#B58A58', roughness: 1 });
+        const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.66, 18), ropeMat);
+        rope.position.y = -0.33;
+        ropeGroup.add(rope);
+
+        const spiralPoints = [];
+        for (let i = 0; i <= 200; i++) {
+            const t = i / 200;
+            const a = t * Math.PI * 2 * 19;
+            spiralPoints.push(new THREE.Vector3(Math.cos(a) * 0.049, -t * 0.66, Math.sin(a) * 0.049));
+        }
+        ropeGroup.add(new THREE.Mesh(
+            new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spiralPoints), 240, 0.012, 6, false),
+            new THREE.MeshStandardMaterial({ color: '#D1AC76', roughness: 1 })
+        ));
+
+        const knot = new THREE.Mesh(
+            new THREE.SphereGeometry(0.105, 20, 16),
+            new THREE.MeshPhysicalMaterial({ color: '#D9C9B2', roughness: 1, sheen: 0.8 })
+        );
+        knot.position.y = -0.76;
+        ropeGroup.add(knot);
+
+        const tasselMat = new THREE.MeshStandardMaterial({ color: '#805638', roughness: 1 });
+        for (let i = 0; i < 24; i++) {
+            const a = i / 24 * Math.PI * 2;
+            const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.006, 0.19, 4), tasselMat);
+            strand.position.set(Math.cos(a) * 0.035, -0.91, Math.sin(a) * 0.035);
+            strand.rotation.z = (furRandom() - 0.5) * 0.3;
+            ropeGroup.add(strand);
+        }
+        ropeGroup.position.set(x, yTop, z);
+        group.add(ropeGroup);
+        return ropeGroup;
+    }
+
+    // Load a photo-scanned teddy fleece PBR set; retain procedural fallback if unavailable.
+    const loader = new THREE.TextureLoader();
+    const textureBase = 'https://dl.polyhaven.org/file/ph-assets/Textures/';
+    const mapFiles = [
+        { key: 'map', url: textureBase + 'jpg/4k/curly_teddy_natural/curly_teddy_natural_diff_4k.jpg', srgb: true },
+        { key: 'normalMap', url: textureBase + 'png/4k/curly_teddy_natural/curly_teddy_natural_nor_gl_4k.png', srgb: false },
+        { key: 'roughnessMap', url: textureBase + 'jpg/4k/curly_teddy_natural/curly_teddy_natural_rough_4k.jpg', srgb: false },
+        { key: 'bumpMap', url: textureBase + 'jpg/4k/curly_teddy_natural/curly_teddy_natural_disp_4k.jpg', srgb: false },
     ];
-    const halfAt=(o,y)=>{if(y<o.bottom||y>o.top)return 0;if(y<=o.spring)return o.half;const t=(y-o.spring)/(o.top-o.spring);return o.half*Math.sqrt(Math.max(0,1-t*t));};
-    const positions=[],uvs=[],indices=[];
-    const twistAt=y=>0.055*y+0.035*Math.sin(y*1.35);
-    for(let iy=0;iy<=heightSegments;iy++){
-        const y=trunkHeight*iy/heightSegments,baseR=radiusAt(y),twist=twistAt(y);
-        for(let j=0;j<=radialSegments;j++){
-            const around=j/radialSegments*Math.PI*2,angle=around+twist;
-            const flute=Math.sin(around*9+y*0.58)*0.026+Math.sin(around*15-y*0.31)*0.009,r=baseR*(1+flute);
-            positions.push(r*Math.sin(angle),y,r*Math.cos(angle)); uvs.push(j/radialSegments*5.2,iy/heightSegments*3.5);
-        }
+    for (const file of mapFiles) {
+        loader.load(file.url, (texture) => {
+            texture.colorSpace = file.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            texture.repeat.set(3.4, 3.4);
+            texture.anisotropy = 8;
+            texture.generateMipmaps = true;
+            texture.minFilter = THREE.LinearMipmapLinearFilter;
+            for (const family of Object.values(fabricFamilies)) {
+                for (const material of family.materials) {
+                    material[file.key] = texture;
+                    if (file.key === 'normalMap') material.normalScale.set(0.48, 0.48);
+                    if (file.key === 'bumpMap') material.bumpScale = 0.012;
+                    material.needsUpdate = true;
+                }
+            }
+        }, undefined, (error) => {
+            console.warn('Curly Teddy PBR ' + file.key + ' failed to load; using procedural fallback.', error);
+        });
     }
-    for(let iy=0;iy<heightSegments;iy++){
-        const y=trunkHeight*(iy+0.5)/heightSegments;
-        for(let j=0;j<radialSegments;j++){
-            const around=(j+0.5)/radialSegments*Math.PI*2,angle=around+twistAt(y),x=radiusAt(y)*Math.sin(angle);
-            const cut=Math.cos(angle)>0.48&&openings.some(o=>Math.abs(x-o.cx)<halfAt(o,y));
-            if(cut)continue;
-            const a=iy*(radialSegments+1)+j,b=a+radialSegments+1;
-            indices.push(a,a+1,b,b,a+1,b+1);
-        }
-    }
-    const trunkGeo=new THREE.BufferGeometry();
-    trunkGeo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-    trunkGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
-    trunkGeo.setIndex(indices); trunkGeo.computeVertexNormals(); trunkGeo.computeBoundingSphere();
-    const trunk=new THREE.Mesh(trunkGeo,creamMat);
-    trunk.name='single-twisted-cream-plush-trunk'; trunk.castShadow=true; trunk.receiveShadow=true; group.add(trunk);
 
-    const makeCave=(o,name)=>{
-        const shape=new THREE.Shape();
-        shape.moveTo(o.cx-o.half,o.bottom); shape.lineTo(o.cx+o.half,o.bottom); shape.lineTo(o.cx+o.half,o.spring);
-        shape.bezierCurveTo(o.cx+o.half,o.spring+(o.top-o.spring)*0.62,o.cx+o.half*0.52,o.top,o.cx,o.top);
-        shape.bezierCurveTo(o.cx-o.half*0.52,o.top,o.cx-o.half,o.spring+(o.top-o.spring)*0.62,o.cx-o.half,o.spring); shape.closePath();
-        const back=new THREE.Mesh(new THREE.ShapeGeometry(shape,48),new THREE.MeshBasicMaterial({color:'#100E0B',side:THREE.DoubleSide}));
-        back.name=name; back.position.z=0.18; group.add(back);
-        const pts=[];
-        for(let i=0;i<=24;i++){const t=i/24,y=o.spring+(o.top-o.spring)*t,x=o.cx+o.half*Math.cos(Math.PI*t),r=radiusAt(y)+0.018;pts.push(new THREE.Vector3(x,y,Math.sqrt(Math.max(0.02,r*r-x*x))));}
-        const zL=Math.sqrt(Math.max(0.02,radiusAt(o.bottom)**2-(o.cx-o.half)**2)),zR=Math.sqrt(Math.max(0.02,radiusAt(o.bottom)**2-(o.cx+o.half)**2));
-        pts.unshift(new THREE.Vector3(o.cx-o.half,o.bottom,zL)); pts.push(new THREE.Vector3(o.cx+o.half,o.bottom,zR));
-        const rim=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),64,0.047,12,false),creamMat);
-        rim.name=name+'-soft-fleece-lip'; rim.castShadow=true; group.add(rim);
-        return {back,rim};
+    const isCoarse = typeof window !== 'undefined'
+        && window.matchMedia?.('(pointer: coarse)').matches;
+    const shellCount = isCoarse ? 6 : 10;
+
+    // Green rectangular upholstered floor pad.
+    const foot = addPlush(
+        new RoundedBoxGeometry(2.02, 0.22, 1.48, 12, 0.105),
+        greenMat, fabricFamilies.green, 'rounded-rectangular-green-plush-base',
+        [0, 0.12, 0], { length: 0.018, shells: shellCount, uvScale: 3.6 }
+    );
+
+    // Lower structural supports leave the arched front entrance open.
+    addPlush(
+        new RoundedBoxGeometry(0.36, 1.38, 0.62, 10, 0.15),
+        creamMat, fabricFamilies.cream, 'lower-left-support-column',
+        [-0.32, 0.89, -0.02], { length: 0.014, shells: shellCount, uvScale: 3.2 }
+    );
+    addPlush(
+        new RoundedBoxGeometry(0.34, 1.36, 0.62, 10, 0.15),
+        creamMat, fabricFamilies.cream, 'lower-right-support-column',
+        [0.43, 0.88, -0.02], { length: 0.014, shells: shellCount, uvScale: 3.2 }
+    );
+    addPlush(
+        new RoundedBoxGeometry(0.92, 0.25, 0.70, 10, 0.12),
+        creamMat, fabricFamilies.cream, 'lower-arch-upper-bridge',
+        [0.05, 1.47, -0.02], { length: 0.014, shells: shellCount, uvScale: 3.2 }
+    );
+    const lowerFront = makeArchPortal(0.58, 0.88, 0.44, creamMat, 'lower-front-arched-doorway');
+    lowerFront.position.set(0.34, 0.20, 0.33);
+    group.add(lowerFront);
+
+    // Upper sleeping cubby: upholstered side walls, rear wall and front arched entry.
+    addPlush(
+        new RoundedBoxGeometry(0.23, 1.42, 0.90, 10, 0.10),
+        creamMat, fabricFamilies.cream, 'upper-cubby-left-wall',
+        [-0.43, 2.28, -0.02], { length: 0.014, shells: shellCount, uvScale: 3.0 }
+    );
+    addPlush(
+        new RoundedBoxGeometry(0.23, 1.42, 0.90, 10, 0.10),
+        creamMat, fabricFamilies.cream, 'upper-cubby-right-wall',
+        [0.43, 2.28, -0.02], { length: 0.014, shells: shellCount, uvScale: 3.0 }
+    );
+    addPlush(
+        new RoundedBoxGeometry(0.98, 0.20, 0.82, 10, 0.09),
+        creamMat, fabricFamilies.cream, 'upper-cubby-top-bridge',
+        [0, 2.98, -0.03], { length: 0.014, shells: shellCount, uvScale: 3.0 }
+    );
+    addPlush(
+        new RoundedBoxGeometry(0.98, 0.18, 0.82, 10, 0.08),
+        creamMat, fabricFamilies.cream, 'upper-cubby-bottom-bridge',
+        [0, 1.59, -0.03], { length: 0.014, shells: shellCount, uvScale: 3.0 }
+    );
+    addPlush(
+        new RoundedBoxGeometry(0.98, 1.30, 0.16, 10, 0.07),
+        creamMat, fabricFamilies.cream, 'upper-cubby-back-panel',
+        [0, 2.31, -0.39], { length: 0.014, shells: shellCount, uvScale: 3.0 }
+    );
+    const upperFront = makeArchPortal(0.52, 0.93, 0.55, creamMat, 'upper-front-arched-cubby');
+    upperFront.position.set(-0.015, 1.78, 0.40);
+    group.add(upperFront);
+
+    // The side view reveals a separate middle passage through the core.
+    const sidePortal = makeArchPortal(0.54, 0.76, 0.42, creamMat, 'right-side-middle-passage');
+    sidePortal.rotation.y = Math.PI / 2;
+    sidePortal.position.set(0.55, 1.15, -0.02);
+    group.add(sidePortal);
+
+    // Rear diagonal padded ramp, visible in both side and rear views.
+    const rearRamp = addPlush(
+        new RoundedBoxGeometry(0.42, 1.55, 0.36, 10, 0.13),
+        creamMat, fabricFamilies.cream, 'rear-diagonal-padded-ramp',
+        [0.08, 0.88, -0.56], { length: 0.014, shells: shellCount, uvScale: 3.2 }
+    );
+    rearRamp.rotation.x = 0.47;
+
+    // Top, left-middle and right-middle cushions.
+    const topPad = addPlush(
+        new RoundedBoxGeometry(1.92, 0.28, 0.76, 16, 0.135),
+        greenMat, fabricFamilies.green, 'top-long-rounded-green-platform',
+        [0, 3.19, -0.02], { length: 0.019, shells: shellCount, uvScale: 3.6 }
+    );
+    addPlush(
+        new RoundedBoxGeometry(1.42, 0.055, 0.48, 12, 0.07),
+        greenMat, fabricFamilies.green, 'top-platform-soft-inset',
+        [0, 3.335, -0.02], { length: 0.014, shells: shellCount, uvScale: 3.6 }
+    );
+
+    const leftPlatform = addPlush(
+        new THREE.SphereGeometry(1, 56, 36),
+        greenMat, fabricFamilies.green, 'left-middle-oval-platform',
+        [-0.91, 2.12, 0.10], { length: 0.019, shells: shellCount, uvScale: 3.8 }
+    );
+    leftPlatform.scale.set(0.67, 0.145, 0.42);
+
+    const rightPlatform = addPlush(
+        new THREE.SphereGeometry(1, 56, 36),
+        greenMat, fabricFamilies.green, 'right-middle-oval-platform',
+        [0.91, 1.39, 0.12], { length: 0.019, shells: shellCount, uvScale: 3.8 }
+    );
+    rightPlatform.scale.set(0.69, 0.15, 0.43);
+
+    addPlush(
+        new RoundedBoxGeometry(0.16, 0.30, 0.18, 8, 0.07),
+        creamMat, fabricFamilies.cream, 'left-platform-short-support',
+        [-0.77, 1.89, -0.02], { length: 0.012, shells: shellCount, uvScale: 3.0 }
+    );
+    addPlush(
+        new RoundedBoxGeometry(0.16, 0.27, 0.18, 8, 0.07),
+        creamMat, fabricFamilies.cream, 'right-platform-short-support',
+        [0.73, 1.15, -0.02], { length: 0.012, shells: shellCount, uvScale: 3.0 }
+    );
+
+    addRopeScratcher(-0.82, 1.82, 0.10);
+
+    addSoftShadow(group, 2.55, 1.95, 0.24, 0.012);
+    group.userData = {
+        foot, rearRamp, topPad, leftPlatform, rightPlatform,
+        upperFront, lowerFront, sidePortal,
     };
-    const upperCave=makeCave(openings[0],'upper-front-dark-arched-cave');
-    const lowerCave=makeCave(openings[1],'lower-right-dark-cave');
-
-    // Top cap is broad but restrained, like the reference's rounded long cushion.
-    const topPlatform=new THREE.Mesh(new RoundedBoxGeometry(2.48,0.30,0.84,16,0.145),greenMat);
-    topPlatform.name='top-wide-green-capsule-platform'; topPlatform.position.set(-0.02,2.79,0);
-    topPlatform.castShadow=true; topPlatform.receiveShadow=true; group.add(topPlatform);
-
-    const leftMiddle=new THREE.Mesh(new THREE.SphereGeometry(1,64,40),greenMat);
-    leftMiddle.name='upper-left-rounded-oval-platform'; leftMiddle.scale.set(0.69,0.155,0.43);
-    leftMiddle.position.set(-0.91,1.57,0.13); leftMiddle.castShadow=true; leftMiddle.receiveShadow=true; group.add(leftMiddle);
-
-    // Right lower landing is a soft shallow nest, not a hard bowl.
-    const rightLower=new THREE.Mesh(new THREE.SphereGeometry(1,64,40),greenMat);
-    rightLower.name='lower-right-plush-oval-platform'; rightLower.scale.set(0.79,0.16,0.48);
-    rightLower.position.set(0.92,0.88,0.13); rightLower.castShadow=true; rightLower.receiveShadow=true; group.add(rightLower);
-    const nestRim=new THREE.Mesh(new THREE.TorusGeometry(0.58,0.115,18,80),greenMat);
-    nestRim.name='lower-right-raised-plush-nest-rim'; nestRim.scale.set(1.24,1,0.78);
-    nestRim.rotation.x=Math.PI/2; nestRim.position.set(0.92,0.96,0.13); nestRim.castShadow=true; group.add(nestRim);
-
-    const leftLower=new THREE.Mesh(new THREE.SphereGeometry(1,56,36),greenMat);
-    leftLower.name='lower-left-rounded-green-step'; leftLower.scale.set(0.73,0.145,0.42);
-    leftLower.position.set(-0.98,0.53,0.12); leftLower.castShadow=true; leftLower.receiveShadow=true; group.add(leftLower);
-
-    // Caramel plush sections peek from behind the left lower trunk.
-    const caramelUpper=new THREE.Mesh(new RoundedBoxGeometry(0.72,0.94,0.62,10,0.16),caramelMat);
-    caramelUpper.name='rear-left-caramel-plush-block'; caramelUpper.position.set(-0.61,0.91,-0.39);
-    caramelUpper.rotation.z=-0.05; caramelUpper.castShadow=true; caramelUpper.receiveShadow=true; group.add(caramelUpper);
-    const caramelLower=new THREE.Mesh(new RoundedBoxGeometry(0.42,0.82,0.48,8,0.10),caramelMat);
-    caramelLower.name='lower-rear-caramel-plush-support'; caramelLower.position.set(-0.72,0.49,-0.30);
-    caramelLower.castShadow=true; group.add(caramelLower);
-
-    // Fine raised fleece folds spiral gently up the stump.
-    for(let k=0;k<10;k++){
-        const phase=k/10*Math.PI*2,pts=[];
-        for(let i=0;i<=36;i++){const y=0.10+2.55*i/36,a=phase+twistAt(y),r=radiusAt(y)*1.008;pts.push(new THREE.Vector3(r*Math.sin(a),y,r*Math.cos(a)));}
-        const fold=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),72,0.026,7,false),creamMat);
-        fold.name='subtle-vertical-twisted-fleece-fold-'+k; fold.castShadow=true; group.add(fold);
-    }
-    addSoftShadow(group,2.8,2.15,0.22,0.012);
-    group.userData={trunk,foot,upperCave,lowerCave,topPlatform,leftMiddle,rightLower,leftLower,caramelUpper,caramelLower};
     return group;
 }
 /* =========================================================
