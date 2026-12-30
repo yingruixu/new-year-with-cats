@@ -982,402 +982,193 @@ function createPlushMaps(base, highlight, shadow, seed = 1) {
 
 function createCatTree() {
     const group = new THREE.Group();
-    group.name = 'ThreeViewPlushCatTree';
+    group.name = 'SimplePlushCatTower';
 
-    const creamFallback = createPlushMaps('#D8CABB', '#F4EBDD', '#AFA08E', 1501);
-    const greenFallback = createPlushMaps('#6E8C50', '#A8C77B', '#435E32', 1502);
-    const caramelFallback = createPlushMaps('#98613D', '#C18A5E', '#70452D', 1503);
+    // Fallbacks are deliberately matte and clean. The scanned fleece maps below
+    // replace them once assets/materials has been populated by the installer.
+    const creamFallback = new THREE.MeshPhysicalMaterial({
+        color: '#E8DCCB', roughness: 1, sheen: 0.72,
+        sheenRoughness: 1, sheenColor: '#F5EBDD',
+    });
+    const greenFallback = new THREE.MeshPhysicalMaterial({
+        color: '#8BAE63', roughness: 1, sheen: 0.78,
+        sheenRoughness: 1, sheenColor: '#B8D498',
+    });
 
-    const makeFabric = (maps, tint, sheenColor) => {
-        const material = makePBR(maps, {
-            roughness: 1,
-            normalScale: 0.42,
-            sheen: 0.82,
-            sheenRoughness: 0.95,
-            sheenColor,
-            envMapIntensity: 0.08,
-        });
-        material.color.set(tint);
-        return material;
-    };
+    const creamMat = creamFallback;
+    const greenMat = greenFallback;
 
-    const fabricFamilies = {
-        cream: { tint: '#FFFFFF', materials: [] },
-        green: { tint: '#9DBB72', materials: [] },
-        caramel: { tint: '#A96F49', materials: [] },
-    };
-
-    const creamMat = makeFabric(creamFallback, '#FFFFFF', '#F4EBDD');
-    const greenMat = makeFabric(greenFallback, '#9DBB72', '#BBD69A');
-    const caramelMat = makeFabric(caramelFallback, '#A96F49', '#D4A47D');
-    fabricFamilies.cream.materials.push(creamMat);
-    fabricFamilies.green.materials.push(greenMat);
-    fabricFamilies.caramel.materials.push(caramelMat);
-
-    // Fine micro-loop mask used by the GPU shell layer shader.
-    const furMaskCanvas = createCanvas(1024, 1024);
-    const furMaskCtx = furMaskCanvas.getContext('2d');
-    const furRandom = rng(98521);
-    furMaskCtx.fillStyle = '#000000';
-    furMaskCtx.fillRect(0, 0, 1024, 1024);
-    for (let i = 0; i < 42000; i++) {
-        const x = furRandom() * 1024;
-        const y = furRandom() * 1024;
-        const len = 2.4 + furRandom() * 6.5;
-        const angle = furRandom() * Math.PI * 2;
-        const curl = (furRandom() - 0.5) * 1.6;
-        const alpha = 0.48 + furRandom() * 0.52;
-        furMaskCtx.strokeStyle = 'rgba(255,255,255,' + alpha + ')';
-        furMaskCtx.lineWidth = 0.85 + furRandom() * 1.65;
-        furMaskCtx.lineCap = 'round';
-        furMaskCtx.beginPath();
-        furMaskCtx.moveTo(x, y);
-        furMaskCtx.bezierCurveTo(
-            x + Math.cos(angle) * len * 0.34,
-            y + Math.sin(angle) * len * 0.34 + curl,
-            x + Math.cos(angle) * len * 0.72 - curl,
-            y + Math.sin(angle) * len * 0.72,
-            x + Math.cos(angle) * len,
-            y + Math.sin(angle) * len
-        );
-        furMaskCtx.stroke();
-    }
-    const furMask = makeTexture(furMaskCanvas, { srgb: false, repeat: [1, 1], anisotropy: 8 });
-
-    function addFurShells(mesh, family, options = {}) {
-        const length = options.length ?? 0.014;
-        const shellCount = options.shells ?? 9;
-        const uvScale = options.uvScale ?? 3.2;
-        const geometry = mesh.geometry.clone();
-        const layerValues = new Float32Array(shellCount);
-        for (let i = 0; i < shellCount; i++) layerValues[i] = (i + 1) / shellCount;
-        geometry.setAttribute('furLayer', new THREE.InstancedBufferAttribute(layerValues, 1));
-
-        const shellMaterial = family.materials[0].clone();
-        shellMaterial.side = THREE.DoubleSide;
-        shellMaterial.depthWrite = true;
-        shellMaterial.onBeforeCompile = (shader) => {
-            shader.uniforms.uFurMask = { value: furMask };
-            shader.uniforms.uFurLength = { value: length };
-            shader.uniforms.uFurUvScale = { value: new THREE.Vector2(uvScale, uvScale) };
-            shader.vertexShader = shader.vertexShader
-                .replace(
-                    '#include <common>',
-                    '#include <common>\nattribute float furLayer;\nvarying float vFurLayer;\nvarying vec2 vFurUv;\nuniform float uFurLength;'
-                )
-                .replace(
-                    '#include <begin_vertex>',
-                    '#include <begin_vertex>\nvFurLayer = furLayer;\nvFurUv = uv;\ntransformed += normalize(objectNormal) * uFurLength * furLayer;'
-                );
-            shader.fragmentShader = shader.fragmentShader
-                .replace(
-                    '#include <common>',
-                    '#include <common>\nvarying float vFurLayer;\nvarying vec2 vFurUv;\nuniform sampler2D uFurMask;\nuniform vec2 uFurUvScale;'
-                )
-                .replace(
-                    '#include <map_fragment>',
-                    '#include <map_fragment>\nfloat furPattern = texture2D(uFurMask, vFurUv * uFurUvScale).r;\nfloat furCutoff = mix(0.06, 0.88, vFurLayer);\nif (furPattern < furCutoff) discard;\ndiffuseColor.rgb *= mix(0.91, 1.045, vFurLayer);'
-                );
-        };
-        shellMaterial.customProgramCacheKey = () => 'curly-teddy-shell-fur-v1';
-
-        const shellMesh = new THREE.InstancedMesh(geometry, shellMaterial, shellCount);
-        const identity = new THREE.Matrix4();
-        for (let i = 0; i < shellCount; i++) shellMesh.setMatrixAt(i, identity);
-        shellMesh.instanceMatrix.needsUpdate = true;
-        shellMesh.castShadow = false;
-        shellMesh.receiveShadow = true;
-        shellMesh.frustumCulled = false;
-        shellMesh.renderOrder = 1;
-        shellMesh.name = String(mesh.name || 'plush') + '-fur-shells';
-        mesh.add(shellMesh);
-        family.materials.push(shellMaterial);
-        return shellMesh;
-    }
-
-    function addPlush(geometry, material, family, name, position, options = {}) {
-        const mesh = new THREE.Mesh(geometry, material);
-        mesh.name = name;
-        mesh.position.set(position[0], position[1], position[2]);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        group.add(mesh);
-        addFurShells(mesh, family, options);
-        return mesh;
-    }
-
-    // The local arch plane faces +Z. Rotate it to form side-facing tunnels.
-    function makeArchPortal(width, height, depth, material, name) {
-        const portal = new THREE.Group();
-        portal.name = name;
-        const half = width / 2;
-        const spring = height - half * 0.88;
-        const shape = new THREE.Shape();
-        shape.moveTo(-half, 0);
-        shape.lineTo(half, 0);
-        shape.lineTo(half, spring);
-        shape.bezierCurveTo(half, spring + (height - spring) * 0.78, half * 0.55, height, 0, height);
-        shape.bezierCurveTo(-half * 0.55, height, -half, spring + (height - spring) * 0.78, -half, spring);
-        shape.closePath();
-
-        const dark = new THREE.Mesh(
-            new THREE.ShapeGeometry(shape, 36),
-            new THREE.MeshBasicMaterial({ color: '#17140F', side: THREE.DoubleSide })
-        );
-        dark.name = name + '-dark-recess';
-        dark.position.z = -depth * 0.5;
-        portal.add(dark);
-
-        const points = [
-            new THREE.Vector3(-half, 0.02, depth * 0.5),
-            new THREE.Vector3(-half, spring, depth * 0.5),
-        ];
-        for (let i = 0; i <= 24; i++) {
-            const t = i / 24;
-            const theta = Math.PI - Math.PI * t;
-            points.push(new THREE.Vector3(
-                Math.cos(theta) * half,
-                spring + Math.sin(theta) * (height - spring),
-                depth * 0.5
-            ));
-        }
-        points.push(new THREE.Vector3(half, 0.02, depth * 0.5));
-        const lip = new THREE.Mesh(
-            new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 72, 0.065, 12, false),
-            material
-        );
-        lip.name = name + '-fleece-rim';
-        lip.castShadow = true;
-        portal.add(lip);
-        return portal;
-    }
-
-    function addRopeScratcher(x, yTop, z) {
-        const ropeGroup = new THREE.Group();
-        ropeGroup.name = 'hanging-sisal-scratcher-with-tassel';
-        const ropeMat = new THREE.MeshStandardMaterial({ color: '#B58A58', roughness: 1 });
-        const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.66, 18), ropeMat);
-        rope.position.y = -0.33;
-        ropeGroup.add(rope);
-
-        const spiralPoints = [];
-        for (let i = 0; i <= 200; i++) {
-            const t = i / 200;
-            const a = t * Math.PI * 2 * 19;
-            spiralPoints.push(new THREE.Vector3(Math.cos(a) * 0.049, -t * 0.66, Math.sin(a) * 0.049));
-        }
-        ropeGroup.add(new THREE.Mesh(
-            new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spiralPoints), 240, 0.012, 6, false),
-            new THREE.MeshStandardMaterial({ color: '#D1AC76', roughness: 1 })
-        ));
-
-        const knot = new THREE.Mesh(
-            new THREE.SphereGeometry(0.105, 20, 16),
-            new THREE.MeshPhysicalMaterial({ color: '#D9C9B2', roughness: 1, sheen: 0.8 })
-        );
-        knot.position.y = -0.76;
-        ropeGroup.add(knot);
-
-        const tasselMat = new THREE.MeshStandardMaterial({ color: '#805638', roughness: 1 });
-        for (let i = 0; i < 24; i++) {
-            const a = i / 24 * Math.PI * 2;
-            const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.006, 0.19, 4), tasselMat);
-            strand.position.set(Math.cos(a) * 0.035, -0.91, Math.sin(a) * 0.035);
-            strand.rotation.z = (furRandom() - 0.5) * 0.3;
-            ropeGroup.add(strand);
-        }
-        ropeGroup.position.set(x, yTop, z);
-        group.add(ropeGroup);
-        return ropeGroup;
-    }
-
-    // Load a photo-scanned teddy fleece PBR set; retain procedural fallback if unavailable.
-    const loader = new THREE.TextureLoader();
-    const textureBase = 'https://dl.polyhaven.org/file/ph-assets/Textures/';
-    const mapFiles = [
-        { key: 'map', url: textureBase + 'jpg/4k/curly_teddy_natural/curly_teddy_natural_diff_4k.jpg', srgb: true },
-        { key: 'normalMap', url: textureBase + 'png/4k/curly_teddy_natural/curly_teddy_natural_nor_gl_4k.png', srgb: false },
-        { key: 'roughnessMap', url: textureBase + 'jpg/4k/curly_teddy_natural/curly_teddy_natural_rough_4k.jpg', srgb: false },
-        { key: 'bumpMap', url: textureBase + 'jpg/4k/curly_teddy_natural/curly_teddy_natural_disp_4k.jpg', srgb: false },
+    // The only fabric system: scanned curly fleece maps, no procedural wood-like
+    // strokes and no stacked shell shader. Texture scale is close to the source's
+    // 0.3 m physical scan size.
+    const textureLoader = new THREE.TextureLoader();
+    const textureFiles = [
+        { key: 'map', file: 'curly_teddy_natural_diff_4k.jpg', color: true },
+        { key: 'normalMap', file: 'curly_teddy_natural_nor_gl_4k.jpg', color: false },
+        { key: 'roughnessMap', file: 'curly_teddy_natural_rough_4k.jpg', color: false },
+        { key: 'bumpMap', file: 'curly_teddy_natural_disp_4k.jpg', color: false },
     ];
-    for (const file of mapFiles) {
-        loader.load(file.url, (texture) => {
-            texture.colorSpace = file.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-            texture.wrapS = THREE.RepeatWrapping;
-            texture.wrapT = THREE.RepeatWrapping;
-            texture.repeat.set(3.4, 3.4);
-            texture.anisotropy = 8;
-            texture.generateMipmaps = true;
-            texture.minFilter = THREE.LinearMipmapLinearFilter;
-            for (const family of Object.values(fabricFamilies)) {
-                for (const material of family.materials) {
-                    material[file.key] = texture;
-                    if (file.key === 'normalMap') material.normalScale.set(0.48, 0.48);
-                    if (file.key === 'bumpMap') material.bumpScale = 0.012;
-                    material.needsUpdate = true;
-                }
-            }
-        }, undefined, (error) => {
-            console.warn('Curly Teddy PBR ' + file.key + ' failed to load; using procedural fallback.', error);
-        });
-    }
 
-    const isCoarse = typeof window !== 'undefined'
-        && window.matchMedia?.('(pointer: coarse)').matches;
-    const shellCount = isCoarse ? 6 : 10;
-
-    // Green rectangular upholstered floor pad.
-    const foot = addPlush(
-        new RoundedBoxGeometry(2.02, 0.22, 1.48, 12, 0.105),
-        greenMat, fabricFamilies.green, 'rounded-rectangular-green-plush-base',
-        [0, 0.12, 0], { length: 0.018, shells: shellCount, uvScale: 3.6 }
-    );
-
-    // Lower structural supports leave the arched front entrance open.
-    addPlush(
-        new RoundedBoxGeometry(0.36, 1.38, 0.62, 10, 0.15),
-        creamMat, fabricFamilies.cream, 'lower-left-support-column',
-        [-0.32, 0.89, -0.02], { length: 0.014, shells: shellCount, uvScale: 3.2 }
-    );
-    addPlush(
-        new RoundedBoxGeometry(0.34, 1.36, 0.62, 10, 0.15),
-        creamMat, fabricFamilies.cream, 'lower-right-support-column',
-        [0.43, 0.88, -0.02], { length: 0.014, shells: shellCount, uvScale: 3.2 }
-    );
-    addPlush(
-        new RoundedBoxGeometry(0.92, 0.25, 0.70, 10, 0.12),
-        creamMat, fabricFamilies.cream, 'lower-arch-upper-bridge',
-        [0.05, 1.47, -0.02], { length: 0.014, shells: shellCount, uvScale: 3.2 }
-    );
-    const lowerFront = makeArchPortal(0.58, 0.88, 0.44, creamMat, 'lower-front-arched-doorway');
-    lowerFront.position.set(0.34, 0.20, 0.33);
-    group.add(lowerFront);
-
-    // Upper sleeping cubby: upholstered side walls, rear wall and front arched entry.
-    addPlush(
-        new RoundedBoxGeometry(0.23, 1.42, 0.90, 10, 0.10),
-        creamMat, fabricFamilies.cream, 'upper-cubby-left-wall',
-        [-0.43, 2.28, -0.02], { length: 0.014, shells: shellCount, uvScale: 3.0 }
-    );
-    addPlush(
-        new RoundedBoxGeometry(0.23, 1.42, 0.90, 10, 0.10),
-        creamMat, fabricFamilies.cream, 'upper-cubby-right-wall',
-        [0.43, 2.28, -0.02], { length: 0.014, shells: shellCount, uvScale: 3.0 }
-    );
-    addPlush(
-        new RoundedBoxGeometry(0.98, 0.20, 0.82, 10, 0.09),
-        creamMat, fabricFamilies.cream, 'upper-cubby-top-bridge',
-        [0, 2.98, -0.03], { length: 0.014, shells: shellCount, uvScale: 3.0 }
-    );
-    addPlush(
-        new RoundedBoxGeometry(0.98, 0.18, 0.82, 10, 0.08),
-        creamMat, fabricFamilies.cream, 'upper-cubby-bottom-bridge',
-        [0, 1.59, -0.03], { length: 0.014, shells: shellCount, uvScale: 3.0 }
-    );
-    addPlush(
-        new RoundedBoxGeometry(0.98, 1.30, 0.16, 10, 0.07),
-        creamMat, fabricFamilies.cream, 'upper-cubby-back-panel',
-        [0, 2.31, -0.39], { length: 0.014, shells: shellCount, uvScale: 3.0 }
-    );
-    const upperFront = makeArchPortal(0.52, 0.93, 0.55, creamMat, 'upper-front-arched-cubby');
-    upperFront.position.set(-0.015, 1.78, 0.40);
-    group.add(upperFront);
-
-    // The side view reveals a separate middle passage through the core.
-    const sidePortal = makeArchPortal(0.54, 0.76, 0.42, creamMat, 'right-side-middle-passage');
-    sidePortal.rotation.y = Math.PI / 2;
-    sidePortal.position.set(0.55, 1.15, -0.02);
-    group.add(sidePortal);
-
-    // Rear diagonal padded ramp, visible in both side and rear views.
-    const rearRamp = addPlush(
-        new RoundedBoxGeometry(0.42, 1.55, 0.36, 10, 0.13),
-        creamMat, fabricFamilies.cream, 'rear-diagonal-padded-ramp',
-        [0.08, 0.88, -0.56], { length: 0.014, shells: shellCount, uvScale: 3.2 }
-    );
-    rearRamp.rotation.x = 0.47;
-
-    // Top, left-middle and right-middle cushions.
-    const topPad = addPlush(
-        new RoundedBoxGeometry(1.92, 0.28, 0.76, 16, 0.135),
-        greenMat, fabricFamilies.green, 'top-long-rounded-green-platform',
-        [0, 3.19, -0.02], { length: 0.019, shells: shellCount, uvScale: 3.6 }
-    );
-    addPlush(
-        new RoundedBoxGeometry(1.42, 0.055, 0.48, 12, 0.07),
-        greenMat, fabricFamilies.green, 'top-platform-soft-inset',
-        [0, 3.335, -0.02], { length: 0.014, shells: shellCount, uvScale: 3.6 }
-    );
-
-    const leftPlatform = addPlush(
-        new THREE.SphereGeometry(1, 56, 36),
-        greenMat, fabricFamilies.green, 'left-middle-oval-platform',
-        [-0.91, 2.12, 0.10], { length: 0.019, shells: shellCount, uvScale: 3.8 }
-    );
-    leftPlatform.scale.set(0.67, 0.145, 0.42);
-
-    const rightPlatform = addPlush(
-        new THREE.SphereGeometry(1, 56, 36),
-        greenMat, fabricFamilies.green, 'right-middle-oval-platform',
-        [0.91, 1.39, 0.12], { length: 0.019, shells: shellCount, uvScale: 3.8 }
-    );
-    rightPlatform.scale.set(0.69, 0.15, 0.43);
-
-    addPlush(
-        new RoundedBoxGeometry(0.16, 0.30, 0.18, 8, 0.07),
-        creamMat, fabricFamilies.cream, 'left-platform-short-support',
-        [-0.77, 1.89, -0.02], { length: 0.012, shells: shellCount, uvScale: 3.0 }
-    );
-    addPlush(
-        new RoundedBoxGeometry(0.16, 0.27, 0.18, 8, 0.07),
-        creamMat, fabricFamilies.cream, 'right-platform-short-support',
-        [0.73, 1.15, -0.02], { length: 0.012, shells: shellCount, uvScale: 3.0 }
-    );
-
-    addRopeScratcher(-0.82, 1.82, 0.10);
-
-    // Replace the fallback Canvas material with the photo-scanned Curly Teddy PBR maps.
-    // Run scripts/download-curly-teddy-materials.ps1 once to install these local maps.
-    const scannedLoader = new THREE.TextureLoader();
-    const scannedFiles = [
-        { key: 'map', file: 'curly_teddy_natural_diff_4k.jpg', srgb: true },
-        { key: 'normalMap', file: 'curly_teddy_natural_nor_gl_4k.png', srgb: false },
-        { key: 'roughnessMap', file: 'curly_teddy_natural_rough_4k.jpg', srgb: false },
-        { key: 'bumpMap', file: 'curly_teddy_natural_disp_4k.jpg', srgb: false },
-    ];
-    for (const item of scannedFiles) {
-        scannedLoader.load(
-            './assets/materials/' + item.file,
+    for (const entry of textureFiles) {
+        textureLoader.load(
+            './assets/materials/' + entry.file,
             (texture) => {
-                texture.colorSpace = item.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+                texture.colorSpace = entry.color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
                 texture.wrapS = THREE.RepeatWrapping;
                 texture.wrapT = THREE.RepeatWrapping;
-                texture.repeat.set(3.4, 3.4);
+                texture.repeat.set(2.7, 2.7);
                 texture.anisotropy = 8;
                 texture.generateMipmaps = true;
                 texture.minFilter = THREE.LinearMipmapLinearFilter;
-                for (const family of Object.values(fabricFamilies)) {
-                    for (const material of family.materials) {
-                        material[item.key] = texture;
-                        if (item.key === 'normalMap') material.normalScale.set(0.48, 0.48);
-                        if (item.key === 'bumpMap') material.bumpScale = 0.012;
-                        material.needsUpdate = true;
-                    }
+
+                for (const material of [creamMat, greenMat]) {
+                    material[entry.key] = texture;
+                    material.needsUpdate = true;
                 }
+                creamMat.normalScale.set(0.32, 0.32);
+                greenMat.normalScale.set(0.32, 0.32);
+                creamMat.bumpScale = 0.006;
+                greenMat.bumpScale = 0.006;
             },
             undefined,
             (error) => console.warn(
-                'Curly Teddy material missing: ./assets/materials/' + item.file +
+                'Curly Teddy texture not found: ./assets/materials/' + entry.file +
                 '. Run scripts/download-curly-teddy-materials.ps1.',
                 error
             )
         );
     }
 
-    addSoftShadow(group, 2.55, 1.95, 0.24, 0.012);
+    // A mild tint recolours the scanned beige fleece while preserving its
+    // photographed curl pattern and local light/shadow variation.
+    creamMat.color.set('#FFF9F0');
+    greenMat.color.set('#A9C77E');
+
+    // Rounded rectangular upholstered foot.
+    const foot = new THREE.Mesh(
+        new RoundedBoxGeometry(2.02, 0.22, 1.48, 16, 0.105),
+        greenMat
+    );
+    foot.name = 'green-rounded-rectangular-foot';
+    foot.position.set(0, 0.12, 0);
+    foot.castShadow = true;
+    foot.receiveShadow = true;
+    group.add(foot);
+
+    // One simple, continuous cream tower with one centered arch. The arch frame
+    // is a single extruded ring, so its opening, lip and tunnel stay aligned.
+    const outer = new THREE.Shape();
+    outer.moveTo(-0.59, 0);
+    outer.lineTo(0.59, 0);
+    outer.lineTo(0.59, 2.20);
+    outer.bezierCurveTo(0.59, 2.48, 0.34, 2.64, 0, 2.64);
+    outer.bezierCurveTo(-0.34, 2.64, -0.59, 2.48, -0.59, 2.20);
+    outer.closePath();
+
+    const inner = new THREE.Path();
+    inner.moveTo(-0.30, 0.05);
+    inner.lineTo(-0.30, 1.34);
+    inner.bezierCurveTo(-0.30, 1.58, -0.17, 1.76, 0, 1.76);
+    inner.bezierCurveTo(0.17, 1.76, 0.30, 1.58, 0.30, 1.34);
+    inner.lineTo(0.30, 0.05);
+    inner.closePath();
+    outer.holes.push(inner);
+
+    const towerGeometry = new THREE.ExtrudeGeometry(outer, {
+        depth: 0.88,
+        bevelEnabled: true,
+        bevelSegments: 4,
+        steps: 1,
+        bevelSize: 0.035,
+        bevelThickness: 0.045,
+        curveSegments: 32,
+    });
+    towerGeometry.computeVertexNormals();
+
+    const tower = new THREE.Mesh(towerGeometry, creamMat);
+    tower.name = 'single-cream-plush-tower-with-one-arched-opening';
+    tower.position.set(0, 0.20, -0.44);
+    tower.castShadow = true;
+    tower.receiveShadow = true;
+    group.add(tower);
+
+    // Dark recess sits at the back of the same opening, not as a second doorway.
+    const recessShape = new THREE.Shape();
+    recessShape.moveTo(-0.285, 0.055);
+    recessShape.lineTo(0.285, 0.055);
+    recessShape.lineTo(0.285, 1.34);
+    recessShape.bezierCurveTo(0.285, 1.57, 0.16, 1.72, 0, 1.72);
+    recessShape.bezierCurveTo(-0.16, 1.72, -0.285, 1.57, -0.285, 1.34);
+    recessShape.closePath();
+
+    const recess = new THREE.Mesh(
+        new THREE.ShapeGeometry(recessShape, 36),
+        new THREE.MeshBasicMaterial({ color: '#211B16', side: THREE.DoubleSide })
+    );
+    recess.name = 'single-dark-recess-behind-arch';
+    recess.position.set(0, 0.20, -0.005);
+    group.add(recess);
+
+    // Thick but restrained top cushion.
+    const topPlatform = new THREE.Mesh(
+        new RoundedBoxGeometry(1.92, 0.28, 0.82, 16, 0.135),
+        greenMat
+    );
+    topPlatform.name = 'top-rounded-green-cushion';
+    topPlatform.position.set(0, 3.02, -0.02);
+    topPlatform.castShadow = true;
+    topPlatform.receiveShadow = true;
+    group.add(topPlatform);
+
+    // Two simple oval side landings, placed into the tower edges for clean joins.
+    const leftPlatform = new THREE.Mesh(
+        new THREE.SphereGeometry(1, 64, 40),
+        greenMat
+    );
+    leftPlatform.name = 'left-oval-green-platform';
+    leftPlatform.scale.set(0.67, 0.145, 0.42);
+    leftPlatform.position.set(-0.89, 1.83, 0.16);
+    leftPlatform.castShadow = true;
+    leftPlatform.receiveShadow = true;
+    group.add(leftPlatform);
+
+    const rightPlatform = new THREE.Mesh(
+        new THREE.SphereGeometry(1, 64, 40),
+        greenMat
+    );
+    rightPlatform.name = 'right-oval-green-platform';
+    rightPlatform.scale.set(0.69, 0.15, 0.43);
+    rightPlatform.position.set(0.89, 1.30, 0.16);
+    rightPlatform.castShadow = true;
+    rightPlatform.receiveShadow = true;
+    group.add(rightPlatform);
+
+    // Compact supports merge into the main tower and prevent floating cushions.
+    const leftSupport = new THREE.Mesh(
+        new RoundedBoxGeometry(0.18, 0.34, 0.24, 10, 0.07),
+        creamMat
+    );
+    leftSupport.position.set(-0.63, 1.68, 0.02);
+    leftSupport.castShadow = true;
+    group.add(leftSupport);
+
+    const rightSupport = new THREE.Mesh(
+        new RoundedBoxGeometry(0.18, 0.32, 0.24, 10, 0.07),
+        creamMat
+    );
+    rightSupport.position.set(0.63, 1.16, 0.02);
+    rightSupport.castShadow = true;
+    group.add(rightSupport);
+
+    addSoftShadow(group, 2.55, 1.95, 0.22, 0.012);
+
     group.userData = {
-        foot, rearRamp, topPad, leftPlatform, rightPlatform,
-        upperFront, lowerFront, sidePortal,
+        foot,
+        tower,
+        recess,
+        topPlatform,
+        leftPlatform,
+        rightPlatform,
     };
     return group;
 }
