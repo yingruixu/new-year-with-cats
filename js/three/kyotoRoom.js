@@ -1564,6 +1564,50 @@ function createSofa() {
     return group;
 }
 
+/* 地板边缘渐隐：中间实、四周融进背景夜色 */
+function createFloorFade() {
+    const size = 256;
+    const canvas = createCanvas(size, size);
+    const g = canvas.getContext('2d');
+    const image = g.createImageData(size, size);
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            const u = Math.abs((x / (size - 1)) * 2 - 1), v = Math.abs((y / (size - 1)) * 2 - 1);
+            const d = Math.pow(u ** 6 + v ** 6, 1 / 6);
+            const k = Math.min(1, Math.max(0, (1 - d) / 0.16));
+            const i = (y * size + x) * 4;
+            image.data[i] = image.data[i + 1] = image.data[i + 2] = 255 * k * k * (3 - 2 * k);
+            image.data[i + 3] = 255;
+        }
+    }
+    g.putImageData(image, 0, 0);
+    return makeTexture(canvas);
+}
+
+/* 和背景呼应的萤火虫 */
+function createFireflies() {
+    const rnd = rng(7301);
+    const positions = [];
+    for (let i = 0; i < 70; i++) {
+        const side = rnd() > 0.5 ? 1 : -1;
+        positions.push(side * (3.2 + rnd() * 3), 0.15 + rnd() * 2.2, -3.4 + rnd() * 7);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    const canvas = createCanvas(64, 64);
+    const g = canvas.getContext('2d');
+    const glow = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    glow.addColorStop(0, 'rgba(255,240,180,1)');
+    glow.addColorStop(0.25, 'rgba(255,205,100,0.7)');
+    glow.addColorStop(1, 'rgba(255,180,60,0)');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 64, 64);
+    return new THREE.Points(geometry, new THREE.PointsMaterial({
+        map: makeTexture(canvas, { srgb: true }), size: 0.14, transparent: true,
+        depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+}
+
 /* 煤油暖炉 */
 function createKeroseneHeater() {
     const group = new THREE.Group();
@@ -1654,6 +1698,10 @@ export function createKyotoRoom() {
     /* 2. Photo-matched timber flooring across the full scene */
     const floorMat = new THREE.MeshStandardMaterial({
         map: floorMaps.map,
+        color: '#A99A94', // 压暗并略偏冷，贴近夜景
+        alphaMap: createFloorFade(),
+        transparent: true,
+        depthWrite: false,
         roughness: 0.94,
         metalness: 0,
         envMapIntensity: 0.18,
@@ -1678,26 +1726,20 @@ export function createKyotoRoom() {
         (error) => console.warn('Reference wood texture failed to load; using procedural fallback.', error)
     );
 
-    // A narrow solid timber edge gives the floor natural thickness, without
-    // any book cover, paper stack, page seam or gold trim.
-    const floorBase = new THREE.Mesh(
-        new RoundedBoxGeometry(ROOM_W + 0.08, 0.055, ROOM_D + 0.08, 4, 0.035),
-        new THREE.MeshStandardMaterial({
-            color: '#806B59',
-            roughness: 0.97,
-            metalness: 0,
-        })
-    );
-    floorBase.position.y = -0.03;
-    floorBase.receiveShadow = true;
-    floorBase.castShadow = false;
-    room.add(floorBase);
-
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_D), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.001;
     floor.receiveShadow = true;
+    floor.renderOrder = -1;
     room.add(floor);
+
+    // 灯笼方向的暖光 + 月夜方向的冷光
+    const lanternLight = new THREE.PointLight('#FFAA55', 9, 11, 2);
+    lanternLight.position.set(-4.2, 3.4, 0.6);
+    const moonLight = new THREE.PointLight('#5E82D6', 7, 11, 2);
+    moonLight.position.set(4.4, 3.2, -1.4);
+    const fireflies = createFireflies();
+    room.add(lanternLight, moonLight, fireflies);
 
     /* 6. 绿色长毛圆毯：中右前 */
     const rug = createGreenRug(rugMaps, 1.72);
@@ -1706,9 +1748,9 @@ export function createKyotoRoom() {
 
     /* 7. 面包靠垫：右后靠墙 */
     const bread = createBreadCushion();
-    bread.position.set(-1.9, 0.01, -0.1);
+    bread.position.set(-1.9, 0.01, -0.23);
     bread.rotation.y = Math.PI; // 坐面朝向桌子并伸到桌下
-    bread.scale.setScalar(0.95);
+    bread.scale.setScalar(0.72);
     room.add(bread);
 
     /* 8. 绒布猫爬架：左前，拱形猫洞 + 绿色绒面平台 */
@@ -1733,18 +1775,19 @@ export function createKyotoRoom() {
     sideTable.rotation.y = -0.2;
     room.add(sideTable);
 
-    /* 11. 煤油暖炉：沙发右前方 */
+    /* 11. 煤油暖炉：地毯上 */
     const heater = createKeroseneHeater();
-    heater.position.set(3.7, 0.005, -0.6);
+    heater.position.set(0.85, 0.075, -0.25);
     heater.rotation.y = -0.3;
     room.add(heater);
 
     room.userData = {
+        fireflies,
+        lanternLight,
         heater,
         sofa,
         sideTable,
         floor,
-        floorBase,
         rug,
         bread,
         catTree,
@@ -1760,6 +1803,12 @@ export function createKyotoRoom() {
 export function updateKyotoRoom(room, elapsed) {
     const ud = room?.userData;
     if (!ud) return;
+
+    if (ud.fireflies) {
+        ud.fireflies.position.y = Math.sin(elapsed * 0.7) * 0.08;
+        ud.fireflies.material.opacity = 0.75 + Math.sin(elapsed * 2.1) * 0.2;
+    }
+    if (ud.lanternLight) ud.lanternLight.intensity = 9 + Math.sin(elapsed * 3.1) * 0.5;
 
     if (ud.catTree?.userData?.hangingBall) {
         const ball = ud.catTree.userData.hangingBall;

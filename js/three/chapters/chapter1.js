@@ -18,14 +18,13 @@ export class LanternGateChapter extends BaseChapter {
     this.group.add(room);
     this.room = room;
 
-    // Keep all five paper-cut cats on the room floor/rug; the cat tower itself
-    // is shown as a standalone piece of furniture, with no cat sitting on it.
+    // 顺序与 CAT_ORDER 一致
     const layout = [
-      { key: 'xiaodeng', x: -0.10, z: 1.20, y: 0.075, rotY: 0.06, scale: 0.62 },
-      { key: 'nuannuan', x: 1.84, z: -0.82, y: 0.025, rotY: -0.28, scale: 0.56 },
-      { key: 'yeye', x: 1.28, z: 0.46, y: 0.075, rotY: -0.2, scale: 0.66 },
-      { key: 'tuantuan', x: 0.45, z: -0.7, y: 0.075, rotY: 0.24, scale: 0.54 },
-      { key: 'huahua', x: -0.25, z: 0.2, y: 0.075, rotY: -0.12, scale: 0.58 },
+      { key: 'heitang', x: -4.0, z: -2.25, y: 2.63, rotY: 0.15, scale: 0.54 },  // 猫爬架顶上
+      { key: 'bobo', x: 3.12, z: -2.08, y: 0.58, rotY: -0.2, scale: 0.56 },     // 沙发右侧坐垫
+      { key: 'buding', x: 1.75, z: 0.05, y: 0.075, rotY: -0.25, scale: 0.6 },   // 暖炉旁
+      { key: 'xiaodeng', x: -0.1, z: 1.25, y: 0.075, rotY: 0.06, scale: 0.62 },
+      { key: 'xianbei', x: -0.25, z: 0.2, y: 0.075, rotY: -0.12, scale: 0.58 },
     ];
 
     CAT_ORDER.forEach((key, i) => {
