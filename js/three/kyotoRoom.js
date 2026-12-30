@@ -1057,7 +1057,9 @@ function createCatTree() {
         color: '#FFFFFF',
         roughness: 1,
         metalness: 0,
-        vertexColors: true,
+        // Per-instance tint is supplied by InstancedMesh#setColorAt.
+        // Avoid vertexColors here because the shared curl geometry has no color attribute.
+        vertexColors: false,
         side: THREE.DoubleSide,
     });
 
