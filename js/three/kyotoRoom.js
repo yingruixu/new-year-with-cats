@@ -1336,6 +1336,44 @@ function createCatTree() {
 
     addRopeScratcher(-0.82, 1.82, 0.10);
 
+    // Replace the fallback Canvas material with the photo-scanned Curly Teddy PBR maps.
+    // Run scripts/download-curly-teddy-materials.ps1 once to install these local maps.
+    const scannedLoader = new THREE.TextureLoader();
+    const scannedFiles = [
+        { key: 'map', file: 'curly_teddy_natural_diff_4k.jpg', srgb: true },
+        { key: 'normalMap', file: 'curly_teddy_natural_nor_gl_4k.png', srgb: false },
+        { key: 'roughnessMap', file: 'curly_teddy_natural_rough_4k.jpg', srgb: false },
+        { key: 'bumpMap', file: 'curly_teddy_natural_disp_4k.jpg', srgb: false },
+    ];
+    for (const item of scannedFiles) {
+        scannedLoader.load(
+            './assets/materials/' + item.file,
+            (texture) => {
+                texture.colorSpace = item.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+                texture.wrapS = THREE.RepeatWrapping;
+                texture.wrapT = THREE.RepeatWrapping;
+                texture.repeat.set(3.4, 3.4);
+                texture.anisotropy = 8;
+                texture.generateMipmaps = true;
+                texture.minFilter = THREE.LinearMipmapLinearFilter;
+                for (const family of Object.values(fabricFamilies)) {
+                    for (const material of family.materials) {
+                        material[item.key] = texture;
+                        if (item.key === 'normalMap') material.normalScale.set(0.48, 0.48);
+                        if (item.key === 'bumpMap') material.bumpScale = 0.012;
+                        material.needsUpdate = true;
+                    }
+                }
+            },
+            undefined,
+            (error) => console.warn(
+                'Curly Teddy material missing: ./assets/materials/' + item.file +
+                '. Run scripts/download-curly-teddy-materials.ps1.',
+                error
+            )
+        );
+    }
+
     addSoftShadow(group, 2.55, 1.95, 0.24, 0.012);
     group.userData = {
         foot, rearRamp, topPad, leftPlatform, rightPlatform,
