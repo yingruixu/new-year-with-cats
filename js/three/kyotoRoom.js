@@ -983,36 +983,33 @@ function createPlushMaps(base, highlight, shadow, seed = 1) {
 
 function createCatTree() {
     const group = new THREE.Group();
-    group.name = 'SoftPlushCatTower';
+    group.name = 'CurlyFleeceCatTower';
 
-    // Clean matte fallbacks are used only if the local scanned maps are absent.
+    // Scanned Curly Teddy fleece is the color/normal/roughness base.
     const creamMat = new THREE.MeshPhysicalMaterial({
-        color: '#E9DCCB',
+        color: '#F8EFE2',
         roughness: 1,
-        sheen: 0.72,
+        sheen: 0.9,
         sheenRoughness: 1,
-        sheenColor: '#F5EBDD',
+        sheenColor: '#FFF5E9',
     });
     const greenMat = new THREE.MeshPhysicalMaterial({
-        color: '#8EAD63',
+        color: '#A3C77B',
         roughness: 1,
-        sheen: 0.78,
+        sheen: 0.92,
         sheenRoughness: 1,
-        sheenColor: '#BAD394',
+        sheenColor: '#C4DDA6',
     });
 
-    // Curly Teddy Natural is a real scanned fleece surface. Use the repository's
-    // exact filenames; the normal map is PNG, not JPG.
-    const loader = new THREE.TextureLoader();
+    const textureLoader = new THREE.TextureLoader();
     const textureFiles = [
         { key: 'map', file: 'curly_teddy_natural_diff_4k.jpg', color: true },
         { key: 'normalMap', file: 'curly_teddy_natural_nor_gl_4k.png', color: false },
         { key: 'roughnessMap', file: 'curly_teddy_natural_rough_4k.jpg', color: false },
-        { key: 'bumpMap', file: 'curly_teddy_natural_disp_4k.jpg', color: false },
     ];
-    const fabricRepeat = 1.45;
+    const fabricRepeat = 1.1;
     for (const entry of textureFiles) {
-        loader.load(
+        textureLoader.load(
             './assets/materials/' + entry.file,
             (texture) => {
                 texture.colorSpace = entry.color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -1022,37 +1019,40 @@ function createCatTree() {
                 texture.anisotropy = 8;
                 texture.generateMipmaps = true;
                 texture.minFilter = THREE.LinearMipmapLinearFilter;
-
                 for (const material of [creamMat, greenMat]) {
                     material[entry.key] = texture;
                     material.needsUpdate = true;
                 }
-                creamMat.normalScale.set(0.62, 0.62);
-                greenMat.normalScale.set(0.62, 0.62);
-                creamMat.bumpScale = 0.011;
-                greenMat.bumpScale = 0.011;
-                console.info('[CatTree] loaded Curly Teddy map:', entry.file);
+                creamMat.normalScale.set(0.72, 0.72);
+                greenMat.normalScale.set(0.72, 0.72);
+                console.info('[CatTree] loaded scanned fleece:', entry.file);
             },
             undefined,
             (error) => console.error(
-                '[CatTree] failed to load scanned fleece map:',
+                '[CatTree] scanned fleece map failed:',
                 './assets/materials/' + entry.file,
                 error
             )
         );
     }
 
-    // Keep the scanned diffuse relief visible at the scene's actual camera distance.
-    creamMat.color.set('#F6EADC');
-    greenMat.color.set('#A2C278');
+    const lowPower = typeof window !== 'undefined' && (
+        window.matchMedia?.('(pointer: coarse)').matches ||
+        window.matchMedia?.('(max-width: 760px)').matches
+    );
 
-    // Short, densely distributed tapered fibers add real silhouette and parallax.
-    // They are much shorter and finer than the rug fibers, so the surface reads as
-    // teddy fleece rather than grass or spikes.
-    const lowPower = typeof window !== 'undefined'
-        && (window.matchMedia?.('(pointer: coarse)').matches
-            || window.matchMedia?.('(max-width: 760px)').matches);
-    const fiberGeometry = new THREE.ConeGeometry(0.5, 1, 4, 1);
+    // A small curled tube, not a cone spike: the repeated loops form a dense
+    // teddy/sherpa pile with soft curled tips visible at normal scene distance.
+    const curlPath = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.00, 0.00, 0.00),
+        new THREE.Vector3(-0.12, 0.22, 0.025),
+        new THREE.Vector3(-0.18, 0.48, 0.045),
+        new THREE.Vector3(-0.04, 0.72, 0.035),
+        new THREE.Vector3(0.18, 0.88, 0.005),
+        new THREE.Vector3(0.28, 0.70, -0.045),
+        new THREE.Vector3(0.18, 0.54, -0.085),
+    ]);
+    const curlGeometry = new THREE.TubeGeometry(curlPath, 5, 0.15, 2, false);
     const fiberMaterial = new THREE.MeshStandardMaterial({
         color: '#FFFFFF',
         roughness: 1,
@@ -1060,61 +1060,59 @@ function createCatTree() {
         vertexColors: true,
         side: THREE.DoubleSide,
     });
-    const up = new THREE.Vector3(0, 1, 0);
-    const direction = new THREE.Vector3();
-    const tangent = new THREE.Vector3();
+
     const samplePosition = new THREE.Vector3();
     const sampleNormal = new THREE.Vector3();
+    const tangent = new THREE.Vector3();
+    const direction = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
     const dummy = new THREE.Object3D();
 
-    function addShortPile(mesh, count, baseColor, seed, minLength = 0.0065, maxLength = 0.0125) {
+    function addCurlyPile(mesh, count, colorHex, seed, lengthMin = 0.014, lengthMax = 0.022) {
         const random = rng(seed);
         const sampler = new MeshSurfaceSampler(mesh)
             .setRandomGenerator(random)
             .build();
-        const fibers = new THREE.InstancedMesh(fiberGeometry, fiberMaterial, count);
-        fibers.name = mesh.name + '-short-plush-fibers';
-        fibers.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-        fibers.castShadow = false;
-        fibers.receiveShadow = false;
-        fibers.frustumCulled = false;
-        fibers.renderOrder = 1;
+        const pile = new THREE.InstancedMesh(curlGeometry, fiberMaterial, count);
+        pile.name = mesh.name + '-curly-teddy-pile';
+        pile.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+        pile.castShadow = false;
+        pile.receiveShadow = false;
+        pile.frustumCulled = false;
+        pile.renderOrder = 2;
 
-        const base = new THREE.Color(baseColor);
+        const baseColor = new THREE.Color(colorHex);
         for (let i = 0; i < count; i++) {
             sampler.sample(samplePosition, sampleNormal);
             if (sampleNormal.lengthSq() < 0.0001) sampleNormal.set(0, 1, 0);
             sampleNormal.normalize();
 
-            tangent.set(
-                random() - 0.5,
-                random() - 0.5,
-                random() - 0.5
-            );
+            tangent.set(random() - 0.5, random() - 0.5, random() - 0.5);
             tangent.addScaledVector(sampleNormal, -tangent.dot(sampleNormal));
             if (tangent.lengthSq() < 0.0001) tangent.set(1, 0, 0);
             tangent.normalize();
 
-            const lean = (random() - 0.5) * 0.72;
-            direction.copy(sampleNormal).addScaledVector(tangent, lean).normalize();
+            // Keep curls close to the surface; a little lay direction prevents spikes.
+            direction.copy(sampleNormal)
+                .addScaledVector(tangent, (random() - 0.5) * 0.30)
+                .normalize();
 
-            const length = minLength + random() * (maxLength - minLength);
-            const width = 0.0012 + random() * 0.0009;
-            dummy.position.copy(samplePosition).addScaledVector(direction, length * 0.46);
+            const length = lengthMin + random() * (lengthMax - lengthMin);
+            const width = 0.008 + random() * 0.0045;
+            dummy.position.copy(samplePosition).addScaledVector(direction, length * 0.035);
             dummy.quaternion.setFromUnitVectors(up, direction);
             dummy.rotateY(random() * Math.PI * 2);
             dummy.scale.set(width, length, width);
             dummy.updateMatrix();
-            fibers.setMatrixAt(i, dummy.matrix);
+            pile.setMatrixAt(i, dummy.matrix);
 
-            const shade = 0.78 + random() * 0.36;
-            const color = base.clone().multiplyScalar(shade);
-            fibers.setColorAt(i, color);
+            const shade = 0.82 + random() * 0.30;
+            pile.setColorAt(i, baseColor.clone().multiplyScalar(shade));
         }
-        fibers.instanceMatrix.needsUpdate = true;
-        if (fibers.instanceColor) fibers.instanceColor.needsUpdate = true;
-        mesh.add(fibers);
-        return fibers;
+        pile.instanceMatrix.needsUpdate = true;
+        if (pile.instanceColor) pile.instanceColor.needsUpdate = true;
+        mesh.add(pile);
+        return pile;
     }
 
     function addMesh(geometry, material, name, position) {
@@ -1127,7 +1125,49 @@ function createCatTree() {
         return mesh;
     }
 
-    // Soft, rounded rectangular foot.
+    // Custom shallow-dish surface: perimeter stays high while the center sinks
+    // gently, matching the padded, non-flat top platform in the reference image.
+    function createDishedTopSurface(width, depth, topY, depression) {
+        const xSegments = 40;
+        const zSegments = 20;
+        const positions = [];
+        const uvs = [];
+        const indices = [];
+        for (let iz = 0; iz <= zSegments; iz++) {
+            const v = iz / zSegments;
+            const zNorm = v * 2 - 1;
+            for (let ix = 0; ix <= xSegments; ix++) {
+                const u = ix / xSegments;
+                const xNorm = u * 2 - 1;
+                const edge = Math.max(Math.abs(xNorm), Math.abs(zNorm));
+                const smooth = edge * edge * (3 - 2 * edge);
+                const y = topY - depression * (1 - smooth);
+                positions.push(
+                    xNorm * width * 0.5,
+                    y,
+                    zNorm * depth * 0.5
+                );
+                uvs.push(u, v);
+            }
+        }
+        for (let iz = 0; iz < zSegments; iz++) {
+            for (let ix = 0; ix < xSegments; ix++) {
+                const a = iz * (xSegments + 1) + ix;
+                const b = a + 1;
+                const c = a + xSegments + 1;
+                const d = c + 1;
+                indices.push(a, c, b, b, c, d);
+            }
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geometry.setIndex(indices);
+        geometry.computeVertexNormals();
+        return geometry;
+    }
+
+    // Rectangular green upholstered base.
     const foot = addMesh(
         new RoundedBoxGeometry(2.02, 0.22, 1.48, 16, 0.105),
         greenMat,
@@ -1135,109 +1175,116 @@ function createCatTree() {
         [0, 0.12, 0]
     );
 
-    // One continuous upright upholstered column with one small, aligned front arch.
+    // Narrower central body: slightly reduced width and depth compared with
+    // the previous revision, but still a soft upholstered cubby silhouette.
     const outer = new THREE.Shape();
-    outer.moveTo(-0.59, 0);
-    outer.lineTo(0.59, 0);
-    outer.lineTo(0.59, 2.20);
-    outer.bezierCurveTo(0.59, 2.48, 0.34, 2.64, 0, 2.64);
-    outer.bezierCurveTo(-0.34, 2.64, -0.59, 2.48, -0.59, 2.20);
+    outer.moveTo(-0.53, 0);
+    outer.lineTo(0.53, 0);
+    outer.lineTo(0.53, 2.20);
+    outer.bezierCurveTo(0.53, 2.48, 0.31, 2.64, 0, 2.64);
+    outer.bezierCurveTo(-0.31, 2.64, -0.53, 2.48, -0.53, 2.20);
     outer.closePath();
 
-    // Smaller opening: 0.40 wide × 0.82 high, rather than the oversized former arch.
+    // One entrance only, raised to the upper sleeping level and slightly wider
+    // than the previous too-small version.
     const inner = new THREE.Path();
-    inner.moveTo(-0.20, 0.05);
-    inner.lineTo(-0.20, 0.53);
-    inner.bezierCurveTo(-0.20, 0.70, -0.11, 0.87, 0, 0.87);
-    inner.bezierCurveTo(0.11, 0.87, 0.20, 0.70, 0.20, 0.53);
-    inner.lineTo(0.20, 0.05);
+    inner.moveTo(-0.245, 1.30);
+    inner.lineTo(-0.245, 2.02);
+    inner.bezierCurveTo(-0.245, 2.19, -0.14, 2.32, 0, 2.32);
+    inner.bezierCurveTo(0.14, 2.32, 0.245, 2.19, 0.245, 2.02);
+    inner.lineTo(0.245, 1.30);
     inner.closePath();
     outer.holes.push(inner);
 
     const towerGeometry = new THREE.ExtrudeGeometry(outer, {
-        depth: 0.88,
+        depth: 0.82,
         bevelEnabled: true,
-        bevelSegments: 6,
+        bevelSegments: 7,
         steps: 1,
         bevelSize: 0.045,
         bevelThickness: 0.055,
-        curveSegments: 40,
+        curveSegments: 44,
     });
     towerGeometry.computeVertexNormals();
-
     const tower = addMesh(
         towerGeometry,
         creamMat,
-        'single-cream-plush-tower-with-small-arched-opening',
-        [0, 0.20, -0.44]
+        'narrow-cream-plush-tower-with-upper-arched-opening',
+        [0, 0.20, -0.41]
     );
 
-    // Dark backing exactly follows the reduced arch, recessed behind its opening.
+    // Dark backing is exactly matched to the raised arch contour.
     const recessShape = new THREE.Shape();
-    recessShape.moveTo(-0.19, 0.055);
-    recessShape.lineTo(0.19, 0.055);
-    recessShape.lineTo(0.19, 0.53);
-    recessShape.bezierCurveTo(0.19, 0.70, 0.10, 0.84, 0, 0.84);
-    recessShape.bezierCurveTo(-0.10, 0.84, -0.19, 0.70, -0.19, 0.53);
+    recessShape.moveTo(-0.238, 1.305);
+    recessShape.lineTo(0.238, 1.305);
+    recessShape.lineTo(0.238, 2.02);
+    recessShape.bezierCurveTo(0.238, 2.18, 0.135, 2.295, 0, 2.295);
+    recessShape.bezierCurveTo(-0.135, 2.295, -0.238, 2.18, -0.238, 2.02);
     recessShape.closePath();
     const recess = new THREE.Mesh(
-        new THREE.ShapeGeometry(recessShape, 40),
+        new THREE.ShapeGeometry(recessShape, 44),
         new THREE.MeshBasicMaterial({ color: '#211B16', side: THREE.DoubleSide })
     );
-    recess.name = 'small-dark-arched-recess';
+    recess.name = 'single-upper-dark-arched-recess';
     recess.position.set(0, 0.20, -0.005);
     group.add(recess);
 
-    // Thick but restrained top cushion.
+    // Top cushion touches the body: its lower face is exactly at the body's top.
     const topPlatform = addMesh(
-        new RoundedBoxGeometry(1.92, 0.28, 0.82, 16, 0.135),
+        new RoundedBoxGeometry(1.92, 0.28, 0.82, 18, 0.135),
         greenMat,
-        'top-rounded-green-cushion',
-        [0, 3.02, -0.02]
+        'top-rounded-green-cushion-with-sunken-center',
+        [0, 2.98, 0]
+    );
+    const topSurface = addMesh(
+        createDishedTopSurface(1.62, 0.54, 3.12, 0.065),
+        greenMat,
+        'top-platform-gently-recessed-center',
+        [0, 0, 0]
     );
 
-    // Two small oval side platforms, lightly inset into the tower.
+    // Side cushions are aligned to and slightly overlap the narrower body.
     const leftPlatform = addMesh(
         new THREE.SphereGeometry(1, 64, 40),
         greenMat,
         'left-oval-green-platform',
-        [-0.89, 1.83, 0.16]
+        [-0.82, 1.83, 0.12]
     );
-    leftPlatform.scale.set(0.67, 0.145, 0.42);
+    leftPlatform.scale.set(0.64, 0.145, 0.40);
 
     const rightPlatform = addMesh(
         new THREE.SphereGeometry(1, 64, 40),
         greenMat,
         'right-oval-green-platform',
-        [0.89, 1.30, 0.16]
+        [0.82, 1.30, 0.12]
     );
-    rightPlatform.scale.set(0.69, 0.15, 0.43);
+    rightPlatform.scale.set(0.66, 0.15, 0.41);
 
-    // Short upholstered joins prevent the pads from looking suspended.
+    // Short cream joins tuck the pads into the column so they do not float.
     const leftSupport = addMesh(
         new RoundedBoxGeometry(0.18, 0.34, 0.24, 10, 0.07),
         creamMat,
         'left-platform-cream-join',
-        [-0.63, 1.68, 0.02]
+        [-0.55, 1.68, -0.02]
     );
     const rightSupport = addMesh(
         new RoundedBoxGeometry(0.18, 0.32, 0.24, 10, 0.07),
         creamMat,
         'right-platform-cream-join',
-        [0.63, 1.16, 0.02]
+        [0.55, 1.16, -0.02]
     );
 
-    // Give each visible fabric piece its own dense short-pile coat.
-    // The desktop density is higher; touch devices use roughly half the instances.
-    const scaleCount = lowPower ? 0.48 : 1;
+    // Dense curled loops make the plush pile visible at the story-scene scale.
+    // The loop geometry is low-poly and shared; InstancedMesh keeps draw calls low.
+    const countScale = lowPower ? 0.42 : 1;
     const pile = {
-        tower: addShortPile(tower, Math.round(44000 * scaleCount), '#E9DCCB', 1101, 0.007, 0.013),
-        foot: addShortPile(foot, Math.round(6500 * scaleCount), '#91B16A', 1102, 0.006, 0.011),
-        top: addShortPile(topPlatform, Math.round(8500 * scaleCount), '#91B16A', 1103, 0.006, 0.011),
-        left: addShortPile(leftPlatform, Math.round(4500 * scaleCount), '#91B16A', 1104, 0.006, 0.011),
-        right: addShortPile(rightPlatform, Math.round(4500 * scaleCount), '#91B16A', 1105, 0.006, 0.011),
-        leftJoin: addShortPile(leftSupport, Math.round(900 * scaleCount), '#E9DCCB', 1106, 0.006, 0.010),
-        rightJoin: addShortPile(rightSupport, Math.round(900 * scaleCount), '#E9DCCB', 1107, 0.006, 0.010),
+        tower: addCurlyPile(tower, Math.round(150000 * countScale), '#E9DCCB', 2201, 0.014, 0.022),
+        foot: addCurlyPile(foot, Math.round(19000 * countScale), '#91B16A', 2202, 0.012, 0.019),
+        left: addCurlyPile(leftPlatform, Math.round(8500 * countScale), '#91B16A', 2203, 0.012, 0.019),
+        right: addCurlyPile(rightPlatform, Math.round(8500 * countScale), '#91B16A', 2204, 0.012, 0.019),
+        leftJoin: addCurlyPile(leftSupport, Math.round(1500 * countScale), '#E9DCCB', 2205, 0.010, 0.017),
+        rightJoin: addCurlyPile(rightSupport, Math.round(1500 * countScale), '#E9DCCB', 2206, 0.010, 0.017),
+        top: addCurlyPile(topSurface, Math.round(14500 * countScale), '#91B16A', 2207, 0.012, 0.019),
     };
 
     addSoftShadow(group, 2.55, 1.95, 0.22, 0.012);
@@ -1246,6 +1293,7 @@ function createCatTree() {
         tower,
         recess,
         topPlatform,
+        topSurface,
         leftPlatform,
         rightPlatform,
         fibers: pile,
