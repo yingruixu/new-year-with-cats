@@ -162,6 +162,7 @@ export class BookScene {
     };
     this.hoveredId = null;
     this.hoverRoots = new Map();
+    this.mutedHoverRoot = null;
     this.hoverTween = null;
     this.lastTurnEmit = -1;
     this.lastTurnPhase = '';
@@ -329,6 +330,7 @@ export class BookScene {
       openTask: (chapter) => this.callbacks.onTaskRequest(chapter),
       complete: (chapter) => this.handleChapterComplete(chapter),
       speak: (object, text) => this.speakAtObject(object, text),
+      getCamera: () => this.camera,
     };
     this.chapterCtx = ctx;
     this.chapters = CHAPTER_CLASSES.map((Cls, index) => {
@@ -835,31 +837,49 @@ export class BookScene {
 
   clearHoverTween() {
     for (const [, value] of this.hoverRoots) {
-      value.target = 1;
+      value.hovered = false;
     }
   }
 
+  getHoverEntry(interaction) {
+    const root = interaction?.visualRoot || interaction?.root;
+    if (!root) return null;
+    let entry = this.hoverRoots.get(root.uuid);
+    if (!entry) {
+      // factor 是相对原始大小的倍数
+      entry = {
+        root, base: root.scale.x, factor: 1,
+        zoom: interaction.pinScale || interaction.hoverScale || 1.022, hovered: false, pinned: false,
+      };
+      this.hoverRoots.set(root.uuid, entry);
+    }
+    return entry;
+  }
+
   setHoverInteraction(interaction) {
-    if (!interaction) return;
-    const root = interaction.visualRoot || interaction.root || null;
-    if (!root) return;
-    if (!this.hoverRoots.has(root.uuid)) {
-      this.hoverRoots.set(root.uuid, { root, target: 1, current: root.scale.x || 1 });
-    }
-    for (const [, value] of this.hoverRoots) {
-      value.target = value.root === root ? 1.022 : 1;
-    }
-    this.hoverRoots.get(root.uuid).target = 1.022;
+    const entry = this.getHoverEntry(interaction);
+    if (!entry) return;
+    this.clearHoverTween();
+    entry.hovered = entry.root !== this.mutedHoverRoot;
     this.canvas.classList.add('is-pointing');
+  }
+
+  togglePin(interaction) {
+    const entry = this.getHoverEntry(interaction);
+    if (!entry) return false;
+    entry.pinned = !entry.pinned;
+    // 点击缩回后，鼠标移开前不再因悬停放大
+    this.mutedHoverRoot = entry.pinned ? null : entry.root;
+    return entry.pinned;
   }
 
   updateHoverTween(dt) {
     for (const [key, value] of this.hoverRoots) {
-      const target = value.target;
-      value.current += (target - value.current) * Math.min(1, dt * 12);
-      value.root.scale.setScalar(value.current);
-      if (Math.abs(value.current - 1) < 0.0005 && target === 1) {
-        value.root.scale.setScalar(1);
+      const target = value.hovered || value.pinned ? value.zoom : 1;
+      value.factor += (target - value.factor) * Math.min(1, dt * 12);
+      value.root.scale.setScalar(value.base * value.factor);
+      if (Math.abs(value.factor - 1) < 0.0005 && target === 1) {
+        value.root.scale.setScalar(value.base);
         this.hoverRoots.delete(key);
       }
     }
@@ -942,17 +962,20 @@ export class BookScene {
         camera: this.camera,
         viewport: this.viewport,
         localPoint: this.getLocalPagePoint(event.clientX, event.clientY),
+        target: interactionHit.interaction.visualRoot,
       };
       const started = chapter.beginDrag(id, payload);
       if (started) {
         this.pointer.mode = 'mechanic';
         this.pointer.chapter = chapter;
+        this.pointer.interaction = interactionHit.interaction;
         this.canvas.setPointerCapture?.(event.pointerId);
         this.canvas.classList.add('is-mechanic');
         this.hideHover();
         return;
       }
-      interactionHit.interaction.onDown?.();
+      const { interaction } = interactionHit;
+      interaction.onDown?.(interaction.pinScale ? this.togglePin(interaction) : undefined);
       this.pointer.mode = 'click';
       return;
     }
@@ -974,16 +997,17 @@ export class BookScene {
   handlePointerMove(event) {
     if (!this.pointer.active) {
       if (!this.turn && event.pointerType !== 'touch') {
-        const hit = this.getInteractionAt(event.clientX, event.clientY);
+        // 鼠标在弹窗或按钮上时不算悬停
+        const hit = event.target === this.canvas
+          ? this.getInteractionAt(event.clientX, event.clientY)
+          : null;
+        if (this.mutedHoverRoot && hit?.interaction.visualRoot !== this.mutedHoverRoot) {
+          this.mutedHoverRoot = null;
+        }
         if (hit) {
-          const id = hit.interaction.id;
-          if (id !== this.hoveredId) {
-            this.hoveredId = id;
-            this.setHoverInteraction(hit.interaction);
-            this.showHoverLabel(hit.interaction, event);
-          } else {
-            this.showHoverLabel(hit.interaction, event);
-          }
+          this.hoveredId = hit.interaction.id;
+          this.setHoverInteraction(hit.interaction);
+          this.showHoverLabel(hit.interaction, event);
         } else if (this.hoveredId) {
           this.hideHover();
         }
@@ -1084,7 +1108,15 @@ export class BookScene {
     this.pointer.moved = false;
 
     if (mode === 'mechanic') {
-      this.pointer.chapter?.endDrag?.({ x: event.clientX, y: event.clientY, camera: this.camera, viewport: this.viewport });
+      const cancelled = event.type === 'pointercancel';
+      const result = this.pointer.chapter?.endDrag?.({
+        x: event.clientX, y: event.clientY, camera: this.camera, viewport: this.viewport, cancelled,
+      });
+      // 可拖动的东西只点了一下：照常当作点击
+      const { interaction } = this.pointer;
+      if (result === 'tap' && !cancelled) {
+        interaction?.onDown?.(interaction.pinScale ? this.togglePin(interaction) : undefined);
+      }
     } else if (mode === 'page') {
       if (!this.turn) return;
       const p = this.turn.progress;

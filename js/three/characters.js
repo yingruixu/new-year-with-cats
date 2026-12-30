@@ -1512,6 +1512,7 @@ export const CAT_SPECS = {
     ear: '#B18B7E', eye: '#E4D36B', eyeDark: '#262322',
     muzzle: '#4A4646', accent: '#FFE089', prop: 'star',
     width: 1.18, height: 1.62,
+    trimThinStrokes: true,
   },
   buding: {
     key: 'buding',
@@ -1818,7 +1819,30 @@ function getCatFallbackTexture(key) {
    ========================================================= */
 const catImageCache = new Map();
 
-function processCatImage(img) {
+// 细于 2r 的线条（胡须、图片边线）描上纸边后会变成粗条，用开运算从轮廓里去掉
+function removeThinStrokes(bgMask, w, h, r) {
+  const slide = (src, lines, len, step, stride, erode) => {
+    const out = new Uint8Array(src.length);
+    for (let l = 0; l < lines; l += 1) {
+      const at = (i) => (i >= 0 && i < len ? src[l * stride + i * step] : 0);
+      let sum = 0;
+      for (let i = -r; i < r; i += 1) sum += at(i);
+      for (let i = 0; i < len; i += 1) {
+        sum += at(i + r);
+        out[l * stride + i * step] = (erode ? sum === 2 * r + 1 : sum > 0) ? 1 : 0;
+        sum -= at(i - r);
+      }
+    }
+    return out;
+  };
+  const box = (src, erode) => slide(slide(src, h, w, 1, w, erode), w, h, w, 1, erode);
+  const core = box(box(bgMask.map((v) => v ^ 1), true), false);
+  for (let i = 0; i < core.length; i += 1) {
+    if (!core[i]) bgMask[i] = 1;
+  }
+}
+
+function processCatImage(img, trimThinStrokes = false) {
   const sw = img.naturalWidth || img.width;
   const sh = img.naturalHeight || img.height;
 
@@ -1903,6 +1927,8 @@ function processCatImage(img) {
     if (y > 0) enqueue(x, y - 1);
     if (y < sh - 1) enqueue(x, y + 1);
   }
+
+  if (trimThinStrokes) removeThinStrokes(bgMask, sw, sh, Math.round(sw / 180));
 
   // 应用透明 + 边缘去白
   for (let y = 0; y < sh; y += 1) {
@@ -2112,7 +2138,7 @@ export function makeCat(keyOrOptions = {}) {
       img.crossOrigin = 'anonymous';
 
       img.onload = () => {
-        const tex = processCatImage(img);
+        const tex = processCatImage(img, spec.trimThinStrokes);
         catImageCache.set(imageUrl, tex);
         material.map = tex;
         material.needsUpdate = true;

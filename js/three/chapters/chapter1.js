@@ -4,6 +4,21 @@ import { makeCat, CAT_ORDER } from '../characters.js';
 import { CATS } from '../../data/chapters.js';
 import { createKyotoRoom, updateKyotoRoom } from '../kyotoRoom.js';
 import { createMatchReveal } from '../matchReveal.js';
+import { createHearts } from '../hearts.js';
+import { createDecorator } from '../decorator.js';
+
+const HOP_TIME = 0.7;
+const WIGGLE_TIME = 1.2;
+
+/* 一次蹦跳：下蹲蓄力 → 腾空拉长 → 落地压扁 */
+function hopPose(p) {
+  if (p < 0.18) return { lift: 0, squash: Math.sin(Math.PI * p / 0.18) * 0.1 };
+  if (p < 0.75) {
+    const s = Math.sin(Math.PI * (p - 0.18) / 0.57);
+    return { lift: s, squash: -0.07 * s };
+  }
+  return { lift: 0, squash: Math.sin(Math.PI * (p - 0.75) / 0.25) * 0.09 };
+}
 
 export class LanternGateChapter extends BaseChapter {
   constructor(data, index, ctx) {
@@ -22,8 +37,8 @@ export class LanternGateChapter extends BaseChapter {
     // 顺序与 CAT_ORDER 一致
     const layout = [
       { key: 'heitang', x: -4.0, z: -2.25, y: 2.63, rotY: 0.15, scale: 0.54 },  // 猫爬架顶上
-      { key: 'bobo', x: 3.12, z: -2.08, y: 0.58, rotY: -0.2, scale: 0.56 },     // 沙发右侧坐垫
-      { key: 'buding', x: 1.75, z: 0.05, y: 0.075, rotY: -0.25, scale: 0.6 },   // 暖炉旁
+      { key: 'bobo', x: 3.15, z: 1.1, y: 0.17, rotY: -0.2, scale: 0.8 },        // 圆形猫窝里
+      { key: 'buding', x: 3.12, z: -2.05, y: 0.56, rotY: -0.2, scale: 0.66 },   // 沙发右侧坐垫
       { key: 'xiaodeng', x: -0.1, z: 1.25, y: 0.075, rotY: 0.06, scale: 0.62 },
       { key: 'xianbei', x: -0.25, z: 0.2, y: 0.075, rotY: -0.12, scale: 0.58 },
     ];
@@ -41,27 +56,62 @@ export class LanternGateChapter extends BaseChapter {
       cat.userData.baseRotZ = 0;
 
       const parts = cat.userData.character;
+      const anim = { act: null, t: 0, height: 0, next: 2 + Math.random() * 8, hovering: false };
       parts.mesh.userData.interaction = {
         id: 'cat',
         visualRoot: cat,
-        onDown: () => {
+        pinScale: 1.3,
+        // 第一次点击放大并送祝福，再点一次缩回原样、收起文字
+        onDown: (pinned) => {
+          Object.assign(anim, { act: 'hop', t: 0, height: pinned ? 0.24 : 0.1 });
+          if (pinned) {
+            const size = pos.scale * 1.3;
+            // 小猫可以被拖走，爱心要跟着现在的位置
+            const { x, z } = cat.position;
+            this.hearts.burst(x, cat.userData.baseY + parts.height * size * 0.7, z + 0.25, parts.width * size);
+          }
+          if (!pinned) {
+            this.ctx.openTask({ cat: catData, close: true });
+            return;
+          }
           this.ctx.openTask({ cat: catData });
           this.ctx.speak(parts.mesh, `${catData.name}：${catData.short}`);
-          cat.userData.boing = 1;
         },
       };
 
       // 猫也收进房间缩放层级里，保持比例一致
       room.add(cat);
-      this.cats.push({ group: cat, parts, data: catData, pos });
+      this.cats.push({ group: cat, parts, data: catData, pos, anim });
     });
 
-    this.ctx.setPrompt('擦亮火柴，看看灯下是谁。');
+    this.hearts = createHearts(room);
+    this.decor = createDecorator(room, () => this.ctx.getCamera());
+
     this.reveal = createMatchReveal(
       room,
-      () => this.ctx.setPrompt('点一点小猫，收下它的新年祝福。'),
-      () => this.ctx.setPrompt('擦亮火柴，看看灯下是谁。'),
+      () => {
+        this.decor.setVisible(true);
+        this.ctx.setPrompt('点一点小猫，收下它的新年祝福。');
+      },
+      () => {
+        this.decor.setVisible(false);
+        this.ctx.openTask({ close: true });
+        this.ctx.setPrompt('');
+      },
     );
+  }
+
+  // 返回 true 时 BookScene 不再转动镜头
+  beginDrag(id, payload) {
+    return this.decor?.beginDrag(id, payload) ?? false;
+  }
+
+  moveDrag(payload) {
+    this.decor?.moveDrag(payload);
+  }
+
+  endDrag(payload) {
+    return this.decor?.endDrag(payload);
   }
 
   setFold(amount) {
@@ -69,22 +119,48 @@ export class LanternGateChapter extends BaseChapter {
     this.reveal?.setActive(amount < 0.5);
   }
 
-  update(elapsed) {
+  update(elapsed, dt = 0.016) {
     if (this.room) updateKyotoRoom(this.room, elapsed);
+    this.hearts?.update(dt);
+    this.decor?.update(dt);
 
-    this.cats.forEach(({ group, parts, pos }, i) => {
-      const bob = Math.sin(elapsed * 1.9 + parts.phase + i * 0.6) * 0.008;
-      parts.mesh.position.y = parts.height / 2 + 0.036 + bob;
-      parts.back.position.y = parts.height / 2 + 0.012 + bob;
-      group.rotation.z = Math.sin(elapsed * 1.25 + i * 0.7) * 0.012;
+    this.cats.forEach(({ group, parts, pos, anim }, i) => {
+      // 悬停会放大小猫，借此在鼠标刚移上去时扭一扭
+      const hovering = group.scale.x > pos.scale * 1.04;
+      if (hovering && !anim.hovering && anim.act !== 'hop') Object.assign(anim, { act: 'wiggle', t: 0 });
+      anim.hovering = hovering;
 
-      if (group.userData.boing > 0) {
-        group.userData.boing *= 0.88;
-        const b = Math.sin(group.userData.boing * Math.PI) * 0.06;
-        group.position.y = pos.y + b;
-      } else {
-        group.position.y = pos.y;
+      // 闲着的时候随机来个小动作
+      if (!anim.act && elapsed > anim.next) {
+        Object.assign(anim, { act: Math.random() < 0.55 ? 'hop' : 'wiggle', t: 0, height: 0.12 });
       }
+
+      let lift = 0, squash = 0, tilt = 0;
+      if (anim.act) {
+        anim.t += dt;
+        const p = anim.t / (anim.act === 'hop' ? HOP_TIME : WIGGLE_TIME);
+        if (p >= 1) {
+          anim.act = null;
+          anim.next = elapsed + 4 + Math.random() * 6;
+        } else if (anim.act === 'hop') {
+          const pose = hopPose(p);
+          lift = pose.lift * anim.height;
+          squash = pose.squash;
+        } else {
+          tilt = Math.sin(anim.t * 15) * 0.11 * (1 - p) ** 2;
+        }
+      }
+
+      // 呼吸感：一鼓一缩，脚底保持不动
+      const breath = Math.sin(elapsed * 2.3 + parts.phase) * 0.022;
+      const sx = 1 - breath * 0.6 + squash * 0.7;
+      const sy = 1 + breath - squash;
+      parts.mesh.scale.set(sx, sy, 1);
+      parts.back.scale.set(sx, sy, 1);
+      parts.mesh.position.y = parts.height / 2 * sy + 0.036;
+      parts.back.position.y = parts.height / 2 * sy + 0.012;
+      group.rotation.z = Math.sin(elapsed * 1.7 + i * 1.3) * 0.05 + tilt;
+      group.position.y = group.userData.baseY + lift;
     });
   }
 }

@@ -29,17 +29,14 @@
   </div>
   <div id="bg-glow" aria-hidden="true"></div>
   <div id="vignette" aria-hidden="true"></div>
+  <div id="bg-fox" aria-hidden="true"></div>
 
   <!-- Three.js 透明画布：3D 立体贺卡浮在背景上 -->
   <canvas id="scene-canvas" aria-label="五只喵的立体贺卡"></canvas>
 
   <!-- 顶部 -->
   <header id="hud-top" class="hud">
-    <div class="brand-tag">✦ FIVE CATS · 2027 POP-UP CARD</div>
-    <button id="musicToggle" type="button" aria-pressed="false" title="播放或暂停背景音乐">
-      <span class="music-dot"></span>
-      <span>音乐</span>
-    </button>
+    <button id="musicToggle" type="button" aria-pressed="false" aria-label="播放或暂停背景音乐" title="播放或暂停背景音乐"></button>
   </header>
 
   <!-- 底部章节信息和控制 -->
@@ -47,7 +44,7 @@
     <div id="chapter-card">
       <div id="chapter-title">不要温和地走进新年</div>
       <div id="chapter-desc">但可以让五只喵，替我把你的灯点亮。</div>
-      <div id="chapter-prompt">点击贺卡上的黄铜铃，擦亮第一根火柴。</div>
+      <div id="chapter-prompt"></div>
     </div>
     <div class="controls">
       <button class="ctrl-btn" id="prevBtn" type="button">← 上一页</button>

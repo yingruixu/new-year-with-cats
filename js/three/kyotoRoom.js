@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { createFigurine } from './figurine.js';
 
 /* =========================================================
    尺寸：适配立体书双页（总宽约 9.1）
@@ -120,6 +121,7 @@ function addSoftShadow(group, w, d, opacity = 0.45, y = 0.012) {
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.y = y;
     mesh.renderOrder = 1;
+    mesh.userData.softShadow = true;
     group.add(mesh);
     return mesh;
 }
@@ -287,7 +289,7 @@ function createTatamiMaps() {
 }
 
 /* =========================================================
-   PBR 纹理：绿色长毛圆毯
+   PBR 纹理：嫩草绿短绒圆毯
    ========================================================= */
 function createGreenRugMaps() {
     const S = 1024;
@@ -303,74 +305,63 @@ function createGreenRugMaps() {
     const hg = heightC.getContext('2d');
     const rg = roughC.getContext('2d');
 
-    const clipCircle = (ctx) => {
-        ctx.beginPath();
-        ctx.arc(cx, cy, S * 0.47, 0, Math.PI * 2);
-        ctx.clip();
-    };
-
-    // 颜色
-    cg.clearRect(0, 0, S, S);
+    // 底色 + 成片的深浅斑
     cg.save();
-    clipCircle(cg);
-    const grd = cg.createRadialGradient(cx, cy - 80, 40, cx, cy, S * 0.5);
-    grd.addColorStop(0, '#8AC574');
-    grd.addColorStop(0.5, '#639D58');
-    grd.addColorStop(0.86, '#497C45');
-    grd.addColorStop(1, '#3B683A');
-    cg.fillStyle = grd;
+    cg.beginPath();
+    cg.arc(cx, cy, S * 0.462, 0, Math.PI * 2);
+    cg.clip();
+    cg.fillStyle = '#8DB06E';
     cg.fillRect(0, 0, S, S);
-
-    for (let i = 0; i < 16000; i++) {
-        const a = rnd() * Math.PI * 2;
-        const r = Math.sqrt(rnd()) * S * 0.47;
-        const x = cx + Math.cos(a) * r;
-        const y = cy + Math.sin(a) * r;
-        const len = 6 + rnd() * 16;
-        const ang = rnd() * Math.PI * 2;
-
-        cg.strokeStyle = rnd() > 0.42
-            ? `rgba(182,230,152,${0.15 + rnd() * 0.28})`
-            : `rgba(46,94,44,${0.12 + rnd() * 0.24})`;
-        cg.lineWidth = 1.2 + rnd() * 2.2;
-        cg.lineCap = 'round';
-        cg.beginPath();
-        cg.moveTo(x, y);
-        cg.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
-        cg.stroke();
+    for (let i = 0; i < 240; i++) {
+        const x = rnd() * S;
+        const y = rnd() * S;
+        const r = 30 + rnd() * 80;
+        const tone = rnd() > 0.5 ? '184,214,146' : '104,140,78';
+        const blot = cg.createRadialGradient(x, y, 0, x, y, r);
+        blot.addColorStop(0, `rgba(${tone},.36)`);
+        blot.addColorStop(1, `rgba(${tone},0)`);
+        cg.fillStyle = blot;
+        cg.fillRect(x - r, y - r, r * 2, r * 2);
     }
     cg.restore();
 
-    // 边缘透明毛簇
-    cg.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 560; i++) {
-        const a = (i / 560) * Math.PI * 2;
-        const r = S * 0.47 + (rnd() - 0.5) * 16;
-        cg.beginPath();
-        cg.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 6 + rnd() * 14, 0, Math.PI * 2);
-        cg.fill();
-    }
-    cg.globalCompositeOperation = 'source-over';
-
-    // 高度 / 法线
-    hg.fillStyle = '#808080';
+    // 一根根弯绒毛；最外圈伸出底色之外，形成毛边
+    const tones = ['#688F4E', '#7FA463', '#95B877', '#ABCB8B', '#C2DBA2'];
+    hg.fillStyle = '#707070';
     hg.fillRect(0, 0, S, S);
-    for (let i = 0; i < 18000; i++) {
+    cg.lineCap = 'round';
+    hg.lineCap = 'round';
+    for (let i = 0; i < 24000; i++) {
         const a = rnd() * Math.PI * 2;
-        const r = Math.sqrt(rnd()) * S * 0.47;
+        const r = Math.sqrt(rnd()) * S * 0.474;
         const x = cx + Math.cos(a) * r;
         const y = cy + Math.sin(a) * r;
-        const len = 5 + rnd() * 14;
-        const ang = rnd() * Math.PI * 2;
-        const v = 90 + rnd() * 130;
-        hg.strokeStyle = `rgba(${v | 0},${v | 0},${v | 0},0.55)`;
-        hg.lineWidth = 1.4 + rnd() * 2.4;
-        hg.lineCap = 'round';
+        const dir = rnd() * Math.PI * 2;
+        const len = 7 + rnd() * 15;
+        const bend = (rnd() - 0.5) * 0.9;
+        const mx = x + Math.cos(dir + bend) * len * 0.55;
+        const my = y + Math.sin(dir + bend) * len * 0.55;
+        const ex = x + Math.cos(dir) * len;
+        const ey = y + Math.sin(dir) * len;
+        const width = 1.2 + rnd() * 2;
+
+        cg.strokeStyle = tones[Math.floor(rnd() * tones.length)];
+        cg.globalAlpha = 0.4 + rnd() * 0.45;
+        cg.lineWidth = width;
+        cg.beginPath();
+        cg.moveTo(x, y);
+        cg.quadraticCurveTo(mx, my, ex, ey);
+        cg.stroke();
+
+        const v = Math.floor(90 + rnd() * 150);
+        hg.strokeStyle = `rgba(${v},${v},${v},.6)`;
+        hg.lineWidth = width;
         hg.beginPath();
         hg.moveTo(x, y);
-        hg.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+        hg.quadraticCurveTo(mx, my, ex, ey);
         hg.stroke();
     }
+    cg.globalAlpha = 1;
 
     // 粗糙度：毛绒几乎全粗糙
     rg.fillStyle = '#ECECEC';
@@ -378,7 +369,7 @@ function createGreenRugMaps() {
 
     return {
         map: makeTexture(colorC, { srgb: true }),
-        normalMap: heightToNormalTexture(heightC, 2.2),
+        normalMap: heightToNormalTexture(heightC, 1.8),
         roughnessMap: makeTexture(roughC, { srgb: false }),
     };
 }
@@ -576,57 +567,6 @@ function makePBR({ map, normalMap, roughnessMap }, opts = {}) {
 }
 
 /* =========================================================
-   加载真实扫描 PBR 材质
-   将 ambientCG 的 JPG 贴图放入 assets/materials/
-   缺少贴图时保留上方程序化纹理作为兜底。
-   ========================================================= */
-const scannedTextureLoader = new THREE.TextureLoader();
-
-function configureScannedTexture(texture, { srgb = false, repeat = [1, 1], anisotropy = 8 } = {}) {
-    texture.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(repeat[0], repeat[1]);
-    texture.generateMipmaps = true;
-    texture.minFilter = THREE.LinearMipmapLinearFilter;
-    texture.magFilter = THREE.LinearFilter;
-    texture.anisotropy = anisotropy;
-    texture.needsUpdate = true;
-    return texture;
-}
-
-function attachScannedPBR(material, prefix, {
-    repeat = [1, 1],
-    anisotropy = 8,
-    normalScale = 0.85,
-} = {}) {
-    const basePath = `./assets/materials/${prefix}`;
-    const maps = [
-        { suffix: '_Color.jpg', property: 'map', srgb: true },
-        { suffix: '_NormalGL.jpg', property: 'normalMap', srgb: false },
-        { suffix: '_Roughness.jpg', property: 'roughnessMap', srgb: false },
-    ];
-
-    maps.forEach(({ suffix, property, srgb }) => {
-        scannedTextureLoader.load(
-            basePath + suffix,
-            (texture) => {
-                configureScannedTexture(texture, { srgb, repeat, anisotropy });
-                material[property] = texture;
-                if (property === 'normalMap') {
-                    material.normalScale.setScalar(normalScale);
-                }
-                material.needsUpdate = true;
-            },
-            undefined,
-            () => {
-                // Missing local maps are expected until the user installs the optional CC0 texture packs.
-            },
-        );
-    });
-}
-
-/* =========================================================
    榻榻米
    ========================================================= */
 function createTatami(maps, w = 2.6, d = 1.85) {
@@ -682,131 +622,142 @@ function createTatami(maps, w = 2.6, d = 1.85) {
 }
 
 /* =========================================================
-   绿色长毛圆毯
+   嫩草绿短绒圆毯
    ========================================================= */
+// 一撮毛：6 根带弯度的细绒，根部偏暗、毛尖偏亮
+function createTuftGeometry() {
+    const rnd = rng(909);
+    const positions = [];
+    const normals = [];
+    const colors = [];
+    const indices = [];
+
+    for (let s = 0; s < 6; s++) {
+        const azimuth = (s / 6) * Math.PI * 2 + rnd() * 0.8;
+        const tilt = s === 0 ? 0.15 : 0.35 + rnd() * 0.6;
+        const dx = Math.cos(azimuth);
+        const dz = Math.sin(azimuth);
+        const root = [dx * 0.1, 0, dz * 0.1];
+        const mid = [
+            root[0] + dx * Math.sin(tilt) * 0.55,
+            Math.cos(tilt) * 0.55,
+            root[2] + dz * Math.sin(tilt) * 0.55,
+        ];
+        const tip = [
+            mid[0] + dx * Math.sin(tilt + 0.55) * 0.45,
+            mid[1] + Math.cos(tilt + 0.55) * 0.45,
+            mid[2] + dz * Math.sin(tilt + 0.55) * 0.45,
+        ];
+        // 法线统一朝上偏外，避免细丝受光发黑发花
+        const n = new THREE.Vector3(dx * 0.45, 1, dz * 0.45).normalize();
+        const base = positions.length / 3;
+
+        [[root, -0.07, 0.68], [root, 0.07, 0.68], [mid, -0.048, 0.94], [mid, 0.048, 0.94], [tip, 0, 1.18]]
+            .forEach(([p, side, shade]) => {
+                positions.push(p[0] - dz * side, p[1], p[2] + dx * side);
+                normals.push(n.x, n.y, n.z);
+                colors.push(shade, shade, shade);
+            });
+        // 每个三角形正反各一份：背面也可见，又不会像 DoubleSide 那样翻转法线变黑
+        [[0, 1, 3], [0, 3, 2], [2, 3, 4]].forEach(([a, b, c]) => {
+            indices.push(base + a, base + b, base + c, base + a, base + c, base + b);
+        });
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geometry.setIndex(indices);
+    return geometry;
+}
+
 function createGreenRug(maps, radius = 1.38) {
     const group = new THREE.Group();
 
     const rugMat = makePBR(maps, {
         roughness: 1.0,
-        normalScale: 1.05,
-        sheen: 1.0,
+        normalScale: 0.9,
+        sheen: 0.7,
         sheenRoughness: 0.72,
-        sheenColor: '#A9DA8E',
+        sheenColor: '#CDE8AC',
         envMapIntensity: 0.55,
         transparent: true,
         alphaTest: 0.16,
-        side: THREE.DoubleSide,
     });
-
-    // Real scanned woven-green carpet maps replace the procedural fallback when installed.
-    attachScannedPBR(rugMat, 'Fabric033_2K-JPG', {
-        repeat: [1, 1],
-        anisotropy: 8,
-        normalScale: 0.72,
-    });
-
-    // Thick textile backing. The visible top is raised slightly above the backing.
-    const baseMat = new THREE.MeshPhysicalMaterial({
-        color: '#3D6B3E',
-        roughness: 1,
-        sheen: 0.72,
-        sheenColor: '#6FA566',
-        envMapIntensity: 0.4,
-    });
-    const base = new THREE.Mesh(
-        new THREE.CylinderGeometry(radius * 0.97, radius * 0.985, 0.046, 96),
-        baseMat
-    );
-    base.position.y = 0.023;
-    base.receiveShadow = true;
-    base.castShadow = true;
-    group.add(base);
 
     const disc = new THREE.Mesh(new THREE.CircleGeometry(radius, 112), rugMat);
     disc.rotation.x = -Math.PI / 2;
-    disc.position.y = 0.047;
+    disc.position.y = 0.022;
     disc.receiveShadow = true;
     group.add(disc);
 
-    // Narrow woven binding around the perimeter, visible between the pile and the backing.
-    const bindingMat = new THREE.MeshPhysicalMaterial({
-        color: '#315B35',
-        roughness: 0.94,
-        sheen: 0.55,
-        sheenColor: '#79A96A',
-    });
-    const binding = new THREE.Mesh(
-        new THREE.TorusGeometry(radius * 0.973, 0.017, 8, 128),
-        bindingMat
-    );
-    binding.rotation.x = Math.PI / 2;
-    binding.position.y = 0.043;
-    binding.castShadow = true;
-    group.add(binding);
-
-    // Instanced tapered fibers create real silhouette and parallax instead of a flat painted circle.
-    // Fewer strands on touch devices keep the scene responsive.
+    // 实例化的毛撮撑起蓬松轮廓；触屏设备少放一些、每撮放大一点
     const isCoarsePointer = typeof window !== 'undefined'
         && window.matchMedia?.('(pointer: coarse)').matches;
-    const fiberCount = isCoarsePointer ? 7200 : 18000;
-    const fiberGeometry = new THREE.ConeGeometry(0.5, 1, 4, 1);
+    const pileCount = isCoarsePointer ? 5000 : 11000;
+    const fringeCount = isCoarsePointer ? 500 : 900;
+    const fiberCount = pileCount + fringeCount;
+    const sizeBoost = isCoarsePointer ? 1.25 : 1;
+
     const fiberMaterial = new THREE.MeshPhysicalMaterial({
         color: '#FFFFFF',
         roughness: 1,
         metalness: 0,
-        sheen: 0.95,
+        sheen: 0.6,
         sheenRoughness: 0.84,
-        sheenColor: '#A6D18C',
+        sheenColor: '#CDE8AC',
+        envMapIntensity: 0.55,
         vertexColors: true,
     });
-
-    const fibers = new THREE.InstancedMesh(fiberGeometry, fiberMaterial, fiberCount);
+    const fibers = new THREE.InstancedMesh(createTuftGeometry(), fiberMaterial, fiberCount);
     fibers.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-    fibers.castShadow = false;
-    fibers.receiveShadow = false;
-    fibers.frustumCulled = true;
+    fibers.receiveShadow = true;
 
     const dummy = new THREE.Object3D();
     const up = new THREE.Vector3(0, 1, 0);
     const direction = new THREE.Vector3();
-    const basePosition = new THREE.Vector3();
+    const spin = new THREE.Quaternion();
     const rnd = rng(707);
-    const palette = [
-        new THREE.Color('#3F713E'),
-        new THREE.Color('#4D8246'),
-        new THREE.Color('#5C9650'),
-        new THREE.Color('#6AA45A'),
-        new THREE.Color('#78AD65'),
-        new THREE.Color('#8ABB72'),
-    ];
+    const deep = new THREE.Color('#6F9852');
+    const pale = new THREE.Color('#B4D391');
+    const tint = new THREE.Color();
+    // 边缘轻微起伏，不像圆规画出来的
+    const edge = (a) => radius * 0.945 * (1 + 0.012 * Math.sin(a * 5 + 0.7) + 0.008 * Math.sin(a * 13 + 2.1));
 
-    for (let i = 0; i < fiberCount; i++) {
-        const angle = rnd() * Math.PI * 2;
-        const radial = Math.sqrt(rnd()) * radius * 0.982;
-        const x = Math.cos(angle) * radial;
-        const z = Math.sin(angle) * radial;
-        const height = 0.026 + rnd() * 0.038;
-        const lean = 0.12 + rnd() * 0.42;
-
-        direction.set(
-            (rnd() - 0.5) * lean,
-            1,
-            (rnd() - 0.5) * lean
-        ).normalize();
-
-        basePosition.set(x, 0.048, z);
-        dummy.position.copy(basePosition).addScaledVector(direction, height * 0.5);
-        dummy.quaternion.setFromUnitVectors(up, direction);
-
-        const width = 0.0042 + rnd() * 0.0032;
-        dummy.scale.set(width, height, width);
+    // lean 是整撮朝 angle 方向倒下的角度
+    const place = (i, x, z, y, lean, angle, size) => {
+        direction.set(Math.cos(angle) * Math.sin(lean), Math.cos(lean), Math.sin(angle) * Math.sin(lean));
+        dummy.position.set(x, y, z);
+        dummy.quaternion.setFromUnitVectors(up, direction)
+            .multiply(spin.setFromAxisAngle(up, rnd() * Math.PI * 2));
+        dummy.scale.setScalar(size * sizeBoost);
         dummy.updateMatrix();
         fibers.setMatrixAt(i, dummy.matrix);
 
-        const tint = palette[Math.floor(rnd() * palette.length)].clone();
-        tint.multiplyScalar(0.88 + rnd() * 0.22);
+        // 成片深浅 + 单撮抖动 = 照片里的斑驳绒面
+        const patch = 0.5 + 0.25 * Math.sin(x * 4.1 + Math.sin(z * 2.7) * 1.8)
+            + 0.25 * Math.sin(z * 5.3 - x * 2.2 + 1.7);
+        tint.copy(deep).lerp(pale, THREE.MathUtils.clamp(patch + (rnd() - 0.5) * 0.5, 0, 1));
         fibers.setColorAt(i, tint);
+    };
+
+    // 黄金角铺开，保证均匀不露底
+    const spacing = radius / Math.sqrt(pileCount);
+    for (let i = 0; i < pileCount; i++) {
+        const angle = i * 2.39996;
+        const r = Math.sqrt((i + 0.5) / pileCount) * (edge(angle) - 0.03);
+        const x = Math.cos(angle) * r + (rnd() - 0.5) * spacing * 1.6;
+        const z = Math.sin(angle) * r + (rnd() - 0.5) * spacing * 1.6;
+        place(i, x, z, 0.022, rnd() * 0.28, rnd() * Math.PI * 2, 0.05 + rnd() * 0.022);
+    }
+
+    // 外圈毛撮向外倒，毛边散到地板上
+    for (let i = 0; i < fringeCount; i++) {
+        const angle = ((i + rnd() * 0.8) / fringeCount) * Math.PI * 2;
+        const r = edge(angle) - 0.012 - rnd() * 0.04;
+        place(pileCount + i, Math.cos(angle) * r, Math.sin(angle) * r, 0.016,
+            0.8 + rnd() * 0.5, angle, 0.048 + rnd() * 0.022);
     }
 
     fibers.instanceMatrix.needsUpdate = true;
@@ -1349,7 +1300,138 @@ function createTeaCorner() {
         }
     }
     addSoftShadow(group, W * 1.1, D * 1.1, 0.25, 0.012);
+    const setting = createTableSetting();
+    setting.position.y = H;
+    group.add(setting);
     return group;
+}
+
+/* 暖桌上的摆设：草莓酸奶奶茶、OSAKA / KYOTO 马克杯、龙猫立牌、橡果；y = 0 即桌面 */
+function createTableSetting() {
+    const set = new THREE.Group();
+    set.name = 'TableSetting';
+
+    const matte = (color, roughness = 0.75) => new THREE.MeshStandardMaterial({ color, roughness });
+    const glaze = (color) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.25 });
+    const put = (parent, geometry, material, x = 0, y = 0, z = 0) => {
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        parent.add(mesh);
+        return mesh;
+    };
+    const at = (x, z, rotY = 0) => {
+        const g = new THREE.Group();
+        g.position.set(x, 0, z);
+        g.rotation.y = rotY;
+        set.add(g);
+        return g;
+    };
+    const lathe = (points) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 40);
+    const disc = (parent, radius, material, y) => {
+        put(parent, new THREE.CircleGeometry(radius, 40), material, 0, y).rotation.x = -Math.PI / 2;
+    };
+
+    const loader = new THREE.TextureLoader();
+    const photo = (name) => {
+        const texture = loader.load(`./assets/decor/${name}.png`);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = 8;
+        return texture;
+    };
+    // 照片材质带一点自发光，夜景灯光下颜色不发灰
+    const lit = (map, options) => new THREE.MeshStandardMaterial({
+        map, emissive: '#FFFFFF', emissiveMap: map, emissiveIntensity: 0.14, ...options,
+    });
+
+    // 草莓酸奶奶茶：果泥层外罩一层透明杯，奶盖不插吸管
+    const boba = at(0.98, 0.12);
+    boba.scale.setScalar(0.78);
+    const wrap = photo('boba-wrap');
+    wrap.wrapS = THREE.MirroredRepeatWrapping;
+    wrap.repeat.x = 2;
+    put(boba, new THREE.CylinderGeometry(0.182, 0.144, 0.5, 48, 1, true, -Math.PI / 2), lit(wrap, { roughness: 0.25 }), 0, 0.262);
+    const clear = (opacity) => new THREE.MeshPhysicalMaterial({
+        color: '#F4F8FF', roughness: 0.03, clearcoat: 1, envMapIntensity: 1.6, transparent: true, opacity, depthWrite: false,
+    });
+    put(boba, new THREE.CylinderGeometry(0.193, 0.154, 0.55, 48, 1, true), clear(0.16), 0, 0.276).castShadow = false;
+    for (const [radius, y] of [[0.193, 0.55], [0.155, 0.008]]) {
+        const ring = put(boba, new THREE.TorusGeometry(radius, 0.008, 8, 64), clear(0.6), 0, y);
+        ring.rotation.x = Math.PI / 2;
+        ring.castShadow = false;
+    }
+    const cream = lathe([[0.184, 0], [0.18, 0.026], [0.15, 0.052], [0.105, 0.064], [0.07, 0.09], [0.03, 0.1], [0, 0.114]]);
+    const vertex = cream.attributes.position;
+    for (let i = 0; i < vertex.count; i++) {
+        const x = vertex.getX(i), y = vertex.getY(i), z = vertex.getZ(i);
+        const wave = y > 0.001 ? 1 + 0.09 * Math.sin(3 * Math.atan2(x, z) + y * 110) : 1;  // 奶盖的旋纹
+        vertex.setXYZ(i, x * wave, y, z * wave);
+    }
+    cream.computeVertexNormals();
+    put(boba, cream, matte('#FBF6EE', 0.55), 0, 0.51);
+
+    // 两只城市马克杯：叠放杯脚、D 形把手、釉面图案
+    const mug = (name, x, z, rotY) => {
+        const g = at(x, z, rotY);
+        const ceramic = glaze('#F1ECDF');
+        put(g, lathe([[0, 0], [0.118, 0], [0.128, 0.006], [0.13, 0.024], [0.145, 0.03], [0.15, 0.046], [0.15, 0.322], [0.147, 0.331], [0.139, 0.331], [0.135, 0.322], [0.133, 0.05], [0, 0.046]]), ceramic);
+        disc(g, 0.134, matte('#6B3F28', 0.2), 0.28);
+        const art = new THREE.MeshPhysicalMaterial({
+            map: photo(name), transparent: true, depthWrite: false, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.25,
+        });
+        put(g, new THREE.CylinderGeometry(0.1515, 0.1515, 0.276, 48, 1, true, -1.36, 2.72), art, 0, 0.182).castShadow = false;
+        const curve = new THREE.CatmullRomCurve3([[0.146, 0.232], [0.19, 0.226], [0.234, 0.206], [0.26, 0.174], [0.264, 0.14], [0.25, 0.102], [0.222, 0.074], [0.184, 0.06], [0.146, 0.052]]
+            .map(([px, py]) => new THREE.Vector3(px, py, 0)));
+        put(g, new THREE.TubeGeometry(curve, 48, 0.02, 14), ceramic);
+    };
+    mug('mug-kyoto', -0.42, 0.3, 0.1);
+    mug('mug-osaka', 0.42, 0.32, -0.1);
+
+    // 龙猫摆件：照片按轮廓鼓成立体
+    const figure = (name, height, x, z, backColor, parts) => {
+        const g = at(x, z, 0.18);
+        g.add(createFigurine(`./assets/decor/${name}.png`, height, backColor, parts));
+        addSoftShadow(g, height, height * 0.55, 0.28, 0.004);
+    };
+    // 花盆组分前后几层；坐标取自参考图（放大两倍），减去抠图左上角
+    const area = (text) => text.split(' ').map((pair) => pair.split(',').map(Number)).map(([x, y]) => [x - 60, y - 159]);
+    figure('standee-planter', 0.72, -0.92, -0.3, '#BFA07A', [
+        { z: 0, depth: 2, back: '#A9895E', outline: area('85,1075 88,1025 110,1010 160,1030 230,1050 360,1060 520,1040 620,1010 800,1000 1000,990 1100,990 1180,1040 1272,1045 1296,1075 1303,1115 1281,1126 1262,1149 1215,1156 1180,1171 1100,1186 1000,1197 880,1186 760,1186 620,1186 480,1189 340,1188 245,1166 160,1149 108,1136 92,1095') },
+        { z: -0.07, depth: 0.5, outline: area('440,310 490,305 560,318 660,340 770,330 840,322 920,335 1030,322 1085,334 1141,355 1162,420 1159,455 1153,520 1157,545 1141,590 1145,640 1130,680 1110,800 1108,895 1120,945 1120,1000 1080,1040 900,1045 700,1050 520,1040 480,1000 455,800 440,500') },
+        { z: 0.03, depth: 0.85, back: '#6F706C', outline: area('169,210 176,164 183,161 196,168 236,230 253,285 249,299 285,299 320,297 340,255 362,245 372,212 403,181 416,187 437,250 441,290 431,322 445,328 495,375 545,470 585,600 600,730 598,860 575,970 520,1045 430,1082 300,1082 160,1050 105,975 70,860 62,770 66,680 85,615 130,520 146,488 155,400 186,340 208,318 188,280') },
+        { z: 0.13, depth: 0.6, back: '#B4646A', outline: area('1033,585 1055,605 1072,645 1072,672 1100,685 1120,705 1165,715 1176,735 1170,752 1122,752 1097,795 1080,805 1085,830 1108,885 1105,910 1070,925 1068,970 1078,1030 1062,1040 1060,1085 1015,1075 1018,1040 1005,1000 985,925 962,922 975,855 940,800 932,775 945,762 962,765 985,800 1000,790 992,735 1025,682 1045,672 1045,645 1030,605') },
+        { z: 0.09, depth: 0.8, back: '#4F78A6', outline: area('1201,849 1216,832 1236,818 1241,835 1239,862 1262,840 1280,823 1284,845 1263,895 1277,940 1284,1005 1272,1045 1235,1062 1170,1060 1140,1040 1128,1000 1135,950 1153,915 1165,890 1180,869') },
+        { z: 0.14, depth: 0.7, back: '#8B98A6', outline: area('1137,950 1155,940 1180,945 1200,1000 1198,1040 1185,1065 1192,1080 1185,1100 1130,1106 1080,1095 1062,1045 1080,1030 1110,1012 1135,1005') },
+        { z: 0.1, flat: true, outline: area('84,411 88,406 158,445 155,450') },
+        { z: 0.1, flat: true, outline: area('79,453 150,460 150,467 79,459') },
+        { z: 0.1, flat: true, outline: area('80,470 147,485 146,491 80,476') },
+    ]);
+    figure('standee-big', 0.62, -0.1, -0.38, '#9A9B8F');
+    figure('standee-mid', 0.38, 0.26, -0.28, '#5B93B4');
+    figure('standee-small', 0.29, 0.52, -0.2, '#E8E2D4');
+
+    // 大叶子上的橡果
+    const sphereGeo = new THREE.SphereGeometry(1, 28, 20);
+    const nook = at(-1.14, 0.3, 0.3);
+    const leafShape = new THREE.Shape();
+    leafShape.moveTo(-0.32, 0);
+    leafShape.quadraticCurveTo(-0.08, 0.26, 0.32, 0);
+    leafShape.quadraticCurveTo(-0.08, -0.26, -0.32, 0);
+    put(nook, new THREE.ShapeGeometry(leafShape, 24), matte('#6F9A4C', 0.8), 0, 0.006).rotation.x = -Math.PI / 2;
+    put(nook, new THREE.CylinderGeometry(0.009, 0.004, 0.7, 8), matte('#4F7236'), -0.05, 0.012).rotation.z = Math.PI / 2;
+    const shell = glaze('#B9793F');
+    const cap = matte('#6B4A2C', 0.95);
+    for (const [x, z, tilt] of [[-0.08, -0.04, 0.5], [0.06, 0.05, -0.9], [0.14, -0.05, 0.15]]) {
+        const g = new THREE.Group();
+        g.position.set(x, 0.065, z);
+        g.rotation.z = tilt;
+        nook.add(g);
+        put(g, sphereGeo, shell).scale.set(0.055, 0.068, 0.055);
+        put(g, new THREE.SphereGeometry(0.063, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.45), cap, 0, 0.022);
+        put(g, new THREE.CylinderGeometry(0.008, 0.01, 0.04, 8), cap, 0, 0.09);
+    }
+    return set;
 }
 
 /* 共用：画布贴图 */
@@ -1923,6 +2005,12 @@ export function createKyotoRoom() {
 
     return room;
 }
+
+/* 给装饰栏复用的工具与家具 */
+export {
+    rng, addSoftShadow, paint, softBox,
+    createBreadCushion, createMagazineTable, createKeroseneHeater, createLogStump, createCatScratcher,
+};
 
 /* =========================================================
    每帧微动

@@ -1,5 +1,6 @@
 import { BookScene } from './three/BookScene.js';
 import { CHAPTERS } from './data/chapters.js';
+import './fox.js';
 
 const bgImg = document.getElementById('bg-img');
 const bgFallbacks = ['./assets/backgrounds/scene.png', './assets/backgrounds/storybook-sky.svg', './assets/backgrounds/scene-01-meadow.svg'];
@@ -94,7 +95,16 @@ scene = new BookScene(document.getElementById('scene-canvas'), {
     speechTimer = setTimeout(() => speech.classList.remove('show'), 3800);
   },
   onTaskRequest(payload) {
+    // close 不带 cat 时无条件收起；带 cat 时只收起这只猫的卡片
+    if (payload?.close) {
+      if (!payload.cat || payload.cat.key === wishModal.dataset.cat) {
+        wishModal.classList.remove('open');
+        speech.classList.remove('show');
+      }
+      return;
+    }
     if (!payload?.cat) return;
+    wishModal.dataset.cat = payload.cat.key;
     wishKicker.textContent = payload.cat.role || 'FOUR LITTLE WISHES';
     wishTitle.textContent = payload.cat.wishTitle || `${payload.cat.name}的祝福`;
     wishText.textContent = payload.cat.wishText || payload.cat.short || '';
@@ -110,30 +120,24 @@ nextBtn.addEventListener('click', () => {
 resetViewBtn.addEventListener('click', () => scene.resetView());
 
 wishClose.addEventListener('click', () => wishModal.classList.remove('open'));
-wishModal.addEventListener('click', (e) => {
-  if (e.target === wishModal) wishModal.classList.remove('open');
-});
 
 function openCard() {
   gate.classList.add('hidden');
   document.body.classList.add('lit');
-  bgm.muted = false;
-  bgm.volume = 0.62;
-  bgm.play().then(() => musicToggle.setAttribute('aria-pressed', 'true'))
-    .catch(() => musicToggle.setAttribute('aria-pressed', 'false'));
 }
 gateCard.addEventListener('click', openCard);
 gate.addEventListener('click', (e) => { if (e.target === gate) openCard(); });
 
-musicToggle.addEventListener('click', async () => {
-  if (bgm.paused) {
-    try { await bgm.play(); musicToggle.setAttribute('aria-pressed', 'true'); }
-    catch { showToast('请检查 assets/audio/bgm.mp3'); }
-  } else {
-    bgm.pause();
-    musicToggle.setAttribute('aria-pressed', 'false');
-  }
-});
+function playBgm() {
+  bgm.muted = false;
+  bgm.volume = 0.2;
+  bgm.play().catch(() => showToast('请检查 assets/audio/bgm.mp3'));
+}
+// 按钮状态跟着真实播放状态走
+bgm.addEventListener('play', () => musicToggle.setAttribute('aria-pressed', 'true'));
+bgm.addEventListener('pause', () => musicToggle.setAttribute('aria-pressed', 'false'));
+window.addEventListener('match-strike', playBgm);
+musicToggle.addEventListener('click', () => (bgm.paused ? playBgm() : bgm.pause()));
 
 let tx = 0, ty = 0, cx = 0, cy = 0;
 window.addEventListener('pointermove', (e) => {
