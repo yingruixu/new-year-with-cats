@@ -33,7 +33,7 @@ From the repository root on Windows, run:
 This downloads the four 4K maps into this directory:
 
 - `curly_teddy_natural_diff_4k.jpg`
-- `curly_teddy_natural_nor_gl_4k.jpg`
+- `curly_teddy_natural_nor_gl_4k.png`
 - `curly_teddy_natural_rough_4k.jpg`
 - `curly_teddy_natural_disp_4k.jpg`
 
