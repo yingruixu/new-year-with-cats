@@ -982,269 +982,116 @@ function createPlushMaps(base, highlight, shadow, seed = 1) {
 
 function createCatTree() {
     const group = new THREE.Group();
-    group.name = 'PlushCylinderTreeHoleTower';
-
-    const creamMaps = createPlushMaps('#D8CABB', '#F3EBDD', '#AFA18F', 1501);
-    const greenMaps = createPlushMaps('#405F35', '#78945B', '#293F27', 1502);
+    group.name = 'ReferenceMatchedPlushTreeCatTower';
+    const creamMaps = createPlushMaps('#D8CABB', '#F4EBDD', '#AFA08E', 1501);
+    const greenMaps = createPlushMaps('#536B3E', '#91A574', '#354A2D', 1502);
     const caramelMaps = createPlushMaps('#98613D', '#C18A5E', '#70452D', 1503);
+    const creamMat = makePBR(creamMaps, { roughness:1, normalScale:0.48, sheen:0.96, sheenRoughness:1, sheenColor:'#F4EBDD', envMapIntensity:0.04 });
+    const greenMat = makePBR(greenMaps, { roughness:1, normalScale:0.42, sheen:0.98, sheenRoughness:1, sheenColor:'#B4C69A', envMapIntensity:0.035 });
+    const caramelMat = makePBR(caramelMaps, { roughness:1, normalScale:0.46, sheen:0.94, sheenRoughness:1, sheenColor:'#D4A47D', envMapIntensity:0.035 });
 
-    const creamMat = makePBR(creamMaps, {
-        roughness: 1,
-        normalScale: 0.42,
-        sheen: 0.94,
-        sheenRoughness: 1,
-        sheenColor: '#F4EBDD',
-        envMapIntensity: 0.07,
-    });
-    const greenMat = makePBR(greenMaps, {
-        roughness: 1,
-        normalScale: 0.38,
-        sheen: 0.98,
-        sheenRoughness: 1,
-        sheenColor: '#A8BE88',
-        envMapIntensity: 0.05,
-    });
-    const caramelMat = makePBR(caramelMaps, {
-        roughness: 1,
-        normalScale: 0.42,
-        sheen: 0.92,
-        sheenRoughness: 1,
-        sheenColor: '#D4A47D',
-        envMapIntensity: 0.05,
-    });
+    // Soft rounded green foot pad, clearly visible around the stump.
+    const foot = new THREE.Mesh(new RoundedBoxGeometry(2.42,0.24,1.82,12,0.115),greenMat);
+    foot.name='wide-rounded-green-plush-foot'; foot.position.set(0.02,0.12,0.02);
+    foot.castShadow=true; foot.receiveShadow=true; group.add(foot);
 
-    // One upright, nearly cylindrical trunk. It is broad at the floor,
-    // slightly narrower through the middle and gently twisted in its fleece.
-    const trunkHeight = 2.72;
-    const radialSegments = 160;
-    const heightSegments = 128;
-    const radiusProfile = [
-        [0.00, 0.66],
-        [0.12, 0.70],
-        [0.34, 0.66],
-        [0.68, 0.60],
-        [1.00, 0.565],
-        [1.38, 0.55],
-        [1.72, 0.56],
-        [2.08, 0.585],
-        [2.42, 0.61],
-        [2.68, 0.61],
-        [2.72, 0.58],
-    ];
-
-    function radiusAt(y) {
-        for (let i = 0; i < radiusProfile.length - 1; i++) {
-            const [y0, r0] = radiusProfile[i];
-            const [y1, r1] = radiusProfile[i + 1];
-            if (y <= y1) {
-                const t = (y - y0) / (y1 - y0);
-                const s = t * t * (3 - 2 * t);
-                return THREE.MathUtils.lerp(r0, r1, s);
-            }
-        }
-        return radiusProfile[radiusProfile.length - 1][1];
-    }
-
-    // Front-facing arch opening, positioned above the middle of the trunk.
-    const springY = 1.25;
-    const archTopY = 1.92;
-    const archHalfWidth = (y) => {
-        if (y < 0.62 || y > archTopY) return 0;
-        if (y <= springY) return 0.39;
-        const t = (y - springY) / (archTopY - springY);
-        return 0.39 * Math.sqrt(Math.max(0, 1 - t * t));
+    // One broad upright stump with subtle taper and twisted fleece fluting.
+    const trunkHeight=2.72, radialSegments=192, heightSegments=144;
+    const profile=[[0,0.66],[0.12,0.69],[0.38,0.64],[0.78,0.59],[1.18,0.565],[1.58,0.57],[1.98,0.59],[2.35,0.61],[2.62,0.61],[2.72,0.57]];
+    const radiusAt=(y)=>{
+        for(let i=0;i<profile.length-1;i++){const [y0,r0]=profile[i],[y1,r1]=profile[i+1];if(y<=y1){const t=THREE.MathUtils.clamp((y-y0)/(y1-y0),0,1),s=t*t*(3-2*t);return THREE.MathUtils.lerp(r0,r1,s);}}
+        return profile[profile.length-1][1];
     };
-
-    const positions = [];
-    const uvs = [];
-    const indices = [];
-
-    for (let iy = 0; iy <= heightSegments; iy++) {
-        const y = trunkHeight * iy / heightSegments;
-        const baseR = radiusAt(y);
-        const twist = y * 0.095;
-
-        for (let j = 0; j <= radialSegments; j++) {
-            const around = (j / radialSegments) * Math.PI * 2;
-            const angle = around + twist;
-            const fold =
-                Math.sin(around * 10 + y * 0.28) * 0.012 +
-                Math.sin(around * 17 - y * 0.20) * 0.0045;
-            const r = baseR * (1 + fold);
-
-            positions.push(
-                r * Math.sin(angle),
-                y,
-                r * Math.cos(angle)
-            );
-            uvs.push(j / radialSegments * 5.5, iy / heightSegments * 3.8);
-        }
-    }
-
-    // Delete the front cylinder faces within the arch silhouette. The hole is
-    // physically open, rather than a dark decal pasted over the cylinder.
-    for (let iy = 0; iy < heightSegments; iy++) {
-        const yMid = trunkHeight * (iy + 0.5) / heightSegments;
-        const opening = archHalfWidth(yMid);
-
-        for (let j = 0; j < radialSegments; j++) {
-            const around = ((j + 0.5) / radialSegments) * Math.PI * 2;
-            const angle = around + yMid * 0.095;
-            const xMid = radiusAt(yMid) * Math.sin(angle);
-            const inFront = Math.cos(angle) > 0.72;
-            const inArch = inFront && opening > 0 && Math.abs(xMid) < opening;
-            if (inArch) continue;
-
-            const a = iy * (radialSegments + 1) + j;
-            const b = a + radialSegments + 1;
-            indices.push(a, a + 1, b, b, a + 1, b + 1);
-        }
-    }
-
-    const trunkGeometry = new THREE.BufferGeometry();
-    trunkGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    trunkGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    trunkGeometry.setIndex(indices);
-    trunkGeometry.computeVertexNormals();
-    trunkGeometry.computeBoundingSphere();
-
-    const trunk = new THREE.Mesh(trunkGeometry, creamMat);
-    trunk.castShadow = true;
-    trunk.receiveShadow = true;
-    group.add(trunk);
-
-    // A recessed dark interior makes the upper-middle arch read as a deep cave.
-    const caveShape = new THREE.Shape();
-    caveShape.moveTo(-0.39, 0.63);
-    caveShape.lineTo(0.39, 0.63);
-    caveShape.lineTo(0.39, springY);
-    caveShape.bezierCurveTo(0.39, 1.62, 0.19, archTopY, 0, archTopY);
-    caveShape.bezierCurveTo(-0.19, archTopY, -0.39, 1.62, -0.39, springY);
-    caveShape.closePath();
-
-    const caveBack = new THREE.Mesh(
-        new THREE.ShapeGeometry(caveShape, 48),
-        new THREE.MeshBasicMaterial({
-            color: '#15130F',
-            side: THREE.DoubleSide,
-        })
-    );
-    caveBack.position.set(0, 0, 0.12);
-    group.add(caveBack);
-
-    // Plush arch lip follows the front radius of the cylinder.
-    const rimCoordinates = [
-        [-0.39, 0.66],
-        [-0.39, springY],
-        [-0.34, 1.57],
-        [-0.22, 1.80],
-        [0, archTopY],
-        [0.22, 1.80],
-        [0.34, 1.57],
-        [0.39, springY],
-        [0.39, 0.66],
+    const openings=[
+        {cx:-0.015,bottom:1.37,spring:1.78,top:2.18,half:0.34},
+        {cx:0.39,bottom:0.43,spring:0.91,top:1.28,half:0.275},
     ];
-    const rimPoints = rimCoordinates.map(([x, y]) => {
-        const r = radiusAt(y) + 0.012;
-        const z = Math.sqrt(Math.max(0.02, r * r - x * x));
-        return new THREE.Vector3(x, y, z);
-    });
-    const caveRim = new THREE.Mesh(
-        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rimPoints), 64, 0.055, 14, false),
-        creamMat
-    );
-    caveRim.castShadow = true;
-    group.add(caveRim);
+    const halfAt=(o,y)=>{if(y<o.bottom||y>o.top)return 0;if(y<=o.spring)return o.half;const t=(y-o.spring)/(o.top-o.spring);return o.half*Math.sqrt(Math.max(0,1-t*t));};
+    const positions=[],uvs=[],indices=[];
+    const twistAt=y=>0.055*y+0.035*Math.sin(y*1.35);
+    for(let iy=0;iy<=heightSegments;iy++){
+        const y=trunkHeight*iy/heightSegments,baseR=radiusAt(y),twist=twistAt(y);
+        for(let j=0;j<=radialSegments;j++){
+            const around=j/radialSegments*Math.PI*2,angle=around+twist;
+            const flute=Math.sin(around*9+y*0.58)*0.026+Math.sin(around*15-y*0.31)*0.009,r=baseR*(1+flute);
+            positions.push(r*Math.sin(angle),y,r*Math.cos(angle)); uvs.push(j/radialSegments*5.2,iy/heightSegments*3.5);
+        }
+    }
+    for(let iy=0;iy<heightSegments;iy++){
+        const y=trunkHeight*(iy+0.5)/heightSegments;
+        for(let j=0;j<radialSegments;j++){
+            const around=(j+0.5)/radialSegments*Math.PI*2,angle=around+twistAt(y),x=radiusAt(y)*Math.sin(angle);
+            const cut=Math.cos(angle)>0.48&&openings.some(o=>Math.abs(x-o.cx)<halfAt(o,y));
+            if(cut)continue;
+            const a=iy*(radialSegments+1)+j,b=a+radialSegments+1;
+            indices.push(a,a+1,b,b,a+1,b+1);
+        }
+    }
+    const trunkGeo=new THREE.BufferGeometry();
+    trunkGeo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    trunkGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+    trunkGeo.setIndex(indices); trunkGeo.computeVertexNormals(); trunkGeo.computeBoundingSphere();
+    const trunk=new THREE.Mesh(trunkGeo,creamMat);
+    trunk.name='single-twisted-cream-plush-trunk'; trunk.castShadow=true; trunk.receiveShadow=true; group.add(trunk);
 
-    // Caramel-brown plush block, only partially visible behind the lower-left
-    // side of the cream column, as a secondary upholstered section.
-    const caramelBlock = new THREE.Mesh(
-        new RoundedBoxGeometry(0.78, 1.12, 0.68, 8, 0.14),
-        caramelMat
-    );
-    caramelBlock.name = 'lower-left-caramel-plush-block';
-    caramelBlock.position.set(-0.58, 0.62, -0.43);
-    caramelBlock.castShadow = true;
-    caramelBlock.receiveShadow = true;
-    group.add(caramelBlock);
-
-    // Three soft, fully wrapped moss-green cushions. There is no bowl,
-    // no circular green foot and no exposed platform board.
-    const topPlatform = new THREE.Mesh(
-        new RoundedBoxGeometry(2.10, 0.29, 0.72, 12, 0.14),
-        greenMat
-    );
-    topPlatform.name = 'upper-left-long-green-platform';
-    // Right edge = +0.60, aligned with the right tangent of the cylinder;
-    // the whole extra length projects to the left.
-    topPlatform.position.set(-0.45, 2.34, 0.05);
-    topPlatform.castShadow = true;
-    topPlatform.receiveShadow = true;
-    group.add(topPlatform);
-
-    // Upper-middle left: rounded oval cushion, not a dish or bowl.
-    const middlePlatform = new THREE.Mesh(
-        new THREE.SphereGeometry(1, 56, 36),
-        greenMat
-    );
-    middlePlatform.name = 'upper-middle-left-oval-green-platform';
-    middlePlatform.scale.set(0.73, 0.155, 0.46);
-    middlePlatform.position.set(-0.91, 1.63, 0.12);
-    middlePlatform.castShadow = true;
-    middlePlatform.receiveShadow = true;
-    group.add(middlePlatform);
-
-    // Lower-middle right: soft rounded cushion with a broad landing surface.
-    const lowerPlatform = new THREE.Mesh(
-        new RoundedBoxGeometry(1.42, 0.30, 0.92, 12, 0.22),
-        greenMat
-    );
-    lowerPlatform.name = 'lower-middle-right-rounded-green-platform';
-    lowerPlatform.position.set(0.91, 0.86, 0.14);
-    lowerPlatform.castShadow = true;
-    lowerPlatform.receiveShadow = true;
-    group.add(lowerPlatform);
-
-    // Small hidden-in-view cream joins merge each cushion into the cylinder.
-    const upperJoin = new THREE.Mesh(
-        new THREE.SphereGeometry(1, 32, 24),
-        creamMat
-    );
-    upperJoin.scale.set(0.32, 0.19, 0.34);
-    upperJoin.position.set(-0.52, 2.38, 0.05);
-    group.add(upperJoin);
-
-    const middleJoin = new THREE.Mesh(
-        new THREE.SphereGeometry(1, 32, 24),
-        creamMat
-    );
-    middleJoin.scale.set(0.22, 0.16, 0.30);
-    middleJoin.position.set(-0.50, 1.65, 0.10);
-    group.add(middleJoin);
-
-    const lowerJoin = new THREE.Mesh(
-        new THREE.SphereGeometry(1, 32, 24),
-        creamMat
-    );
-    lowerJoin.scale.set(0.23, 0.16, 0.28);
-    lowerJoin.position.set(0.50, 0.87, 0.12);
-    group.add(lowerJoin);
-
-    // No circular pedestal: the plush cylinder widens directly into its feet.
-    addSoftShadow(group, 2.95, 2.05, 0.19, 0.012);
-
-    group.userData = {
-        trunk,
-        caveBack,
-        caveRim,
-        caramelBlock,
-        topPlatform,
-        middlePlatform,
-        lowerPlatform,
+    const makeCave=(o,name)=>{
+        const shape=new THREE.Shape();
+        shape.moveTo(o.cx-o.half,o.bottom); shape.lineTo(o.cx+o.half,o.bottom); shape.lineTo(o.cx+o.half,o.spring);
+        shape.bezierCurveTo(o.cx+o.half,o.spring+(o.top-o.spring)*0.62,o.cx+o.half*0.52,o.top,o.cx,o.top);
+        shape.bezierCurveTo(o.cx-o.half*0.52,o.top,o.cx-o.half,o.spring+(o.top-o.spring)*0.62,o.cx-o.half,o.spring); shape.closePath();
+        const back=new THREE.Mesh(new THREE.ShapeGeometry(shape,48),new THREE.MeshBasicMaterial({color:'#100E0B',side:THREE.DoubleSide}));
+        back.name=name; back.position.z=0.18; group.add(back);
+        const pts=[];
+        for(let i=0;i<=24;i++){const t=i/24,y=o.spring+(o.top-o.spring)*t,x=o.cx+o.half*Math.cos(Math.PI*t),r=radiusAt(y)+0.018;pts.push(new THREE.Vector3(x,y,Math.sqrt(Math.max(0.02,r*r-x*x))));}
+        const zL=Math.sqrt(Math.max(0.02,radiusAt(o.bottom)**2-(o.cx-o.half)**2)),zR=Math.sqrt(Math.max(0.02,radiusAt(o.bottom)**2-(o.cx+o.half)**2));
+        pts.unshift(new THREE.Vector3(o.cx-o.half,o.bottom,zL)); pts.push(new THREE.Vector3(o.cx+o.half,o.bottom,zR));
+        const rim=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),64,0.047,12,false),creamMat);
+        rim.name=name+'-soft-fleece-lip'; rim.castShadow=true; group.add(rim);
+        return {back,rim};
     };
+    const upperCave=makeCave(openings[0],'upper-front-dark-arched-cave');
+    const lowerCave=makeCave(openings[1],'lower-right-dark-cave');
+
+    // Top cap is broad but restrained, like the reference's rounded long cushion.
+    const topPlatform=new THREE.Mesh(new RoundedBoxGeometry(2.48,0.30,0.84,16,0.145),greenMat);
+    topPlatform.name='top-wide-green-capsule-platform'; topPlatform.position.set(-0.02,2.79,0);
+    topPlatform.castShadow=true; topPlatform.receiveShadow=true; group.add(topPlatform);
+
+    const leftMiddle=new THREE.Mesh(new THREE.SphereGeometry(1,64,40),greenMat);
+    leftMiddle.name='upper-left-rounded-oval-platform'; leftMiddle.scale.set(0.69,0.155,0.43);
+    leftMiddle.position.set(-0.91,1.57,0.13); leftMiddle.castShadow=true; leftMiddle.receiveShadow=true; group.add(leftMiddle);
+
+    // Right lower landing is a soft shallow nest, not a hard bowl.
+    const rightLower=new THREE.Mesh(new THREE.SphereGeometry(1,64,40),greenMat);
+    rightLower.name='lower-right-plush-oval-platform'; rightLower.scale.set(0.79,0.16,0.48);
+    rightLower.position.set(0.92,0.88,0.13); rightLower.castShadow=true; rightLower.receiveShadow=true; group.add(rightLower);
+    const nestRim=new THREE.Mesh(new THREE.TorusGeometry(0.58,0.115,18,80),greenMat);
+    nestRim.name='lower-right-raised-plush-nest-rim'; nestRim.scale.set(1.24,1,0.78);
+    nestRim.rotation.x=Math.PI/2; nestRim.position.set(0.92,0.96,0.13); nestRim.castShadow=true; group.add(nestRim);
+
+    const leftLower=new THREE.Mesh(new THREE.SphereGeometry(1,56,36),greenMat);
+    leftLower.name='lower-left-rounded-green-step'; leftLower.scale.set(0.73,0.145,0.42);
+    leftLower.position.set(-0.98,0.53,0.12); leftLower.castShadow=true; leftLower.receiveShadow=true; group.add(leftLower);
+
+    // Caramel plush sections peek from behind the left lower trunk.
+    const caramelUpper=new THREE.Mesh(new RoundedBoxGeometry(0.72,0.94,0.62,10,0.16),caramelMat);
+    caramelUpper.name='rear-left-caramel-plush-block'; caramelUpper.position.set(-0.61,0.91,-0.39);
+    caramelUpper.rotation.z=-0.05; caramelUpper.castShadow=true; caramelUpper.receiveShadow=true; group.add(caramelUpper);
+    const caramelLower=new THREE.Mesh(new RoundedBoxGeometry(0.42,0.82,0.48,8,0.10),caramelMat);
+    caramelLower.name='lower-rear-caramel-plush-support'; caramelLower.position.set(-0.72,0.49,-0.30);
+    caramelLower.castShadow=true; group.add(caramelLower);
+
+    // Fine raised fleece folds spiral gently up the stump.
+    for(let k=0;k<10;k++){
+        const phase=k/10*Math.PI*2,pts=[];
+        for(let i=0;i<=36;i++){const y=0.10+2.55*i/36,a=phase+twistAt(y),r=radiusAt(y)*1.008;pts.push(new THREE.Vector3(r*Math.sin(a),y,r*Math.cos(a)));}
+        const fold=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),72,0.026,7,false),creamMat);
+        fold.name='subtle-vertical-twisted-fleece-fold-'+k; fold.castShadow=true; group.add(fold);
+    }
+    addSoftShadow(group,2.8,2.15,0.22,0.012);
+    group.userData={trunk,foot,upperCave,lowerCave,topPlatform,leftMiddle,rightLower,leftLower,caramelUpper,caramelLower};
     return group;
 }
-
 /* =========================================================
    障子墙 + 卷轴
 
