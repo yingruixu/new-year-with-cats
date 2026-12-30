@@ -19,3 +19,22 @@ From the repository root, run:
 The script downloads and installs only the three maps used by the rug. The floor texture is already in this directory.
 
 The scene keeps procedural fallback maps, so it can render if the optional rug maps are absent. ambientCG publishes Fabric 033 under CC0. The Color map is loaded as sRGB; NormalGL and Roughness are loaded as non-color data.
+
+## Cat-tree plush material: Curly Teddy Natural
+
+The cat tree uses the photo-scanned [Curly Teddy Natural PBR material from Poly Haven](https://polyhaven.com/a/curly_teddy_natural) for its cream, moss-green and caramel fleece surfaces. The material includes Diffuse, Normal GL, Roughness and Displacement maps. It is CC0.
+
+From the repository root on Windows, run:
+
+```powershell
+.\scripts\download-curly-teddy-materials.ps1
+```
+
+This downloads the four 4K maps into this directory:
+
+- `curly_teddy_natural_diff_4k.jpg`
+- `curly_teddy_natural_nor_gl_4k.png`
+- `curly_teddy_natural_rough_4k.jpg`
+- `curly_teddy_natural_disp_4k.jpg`
+
+The cat-tree materials combine these scanned maps with GPU shell-fur layers. If the files are missing, the scene falls back to its procedural materials.
