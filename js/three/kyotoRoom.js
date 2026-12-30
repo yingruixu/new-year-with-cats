@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 
 /* =========================================================
    尺寸：适配立体书双页（总宽约 9.1）
@@ -824,98 +823,105 @@ function createGreenRug(maps, radius = 1.38) {
 /* =========================================================
    吐司面包靠垫（照片同款：白芯 + 焦糖顶边）
    ========================================================= */
-function createBreadCushion(maps) {
+function createBreadCushion() {
     const group = new THREE.Group();
+    group.name = 'ToastFloorChair';
 
-    const breadMat = makePBR(maps, {
-        roughness: 0.95,
-        normalScale: 0.9,
-        sheen: 0.85,
+    const velvet = (base, highlight, shadow, seed) => new THREE.MeshPhysicalMaterial({
+        ...createPlushMaps(base, highlight, shadow, seed),
+        normalScale: new THREE.Vector2(0.25, 0.25),
+        roughness: 1,
+        sheen: 0.4,
         sheenRoughness: 0.85,
-        sheenColor: '#FFF4DC',
-        envMapIntensity: 0.55,
+        sheenColor: new THREE.Color(highlight),
     });
+    const tan = velvet('#C08A57', '#D6A573', '#A87444', 31);
+    const crust = velvet('#A9683B', '#C38456', '#8F532C', 32);
+    const cream = velvet('#F3E6CC', '#FBF2DF', '#E5D2B0', 33);
 
-    const shape = new THREE.Shape();
-    shape.moveTo(-0.58, -0.46);
-    shape.quadraticCurveTo(-0.66, -0.46, -0.66, -0.34);
-    shape.lineTo(-0.56, 0.34);
-    shape.quadraticCurveTo(-0.72, 0.64, -0.42, 0.8);
-    shape.quadraticCurveTo(-0.18, 0.92, 0, 0.82);
-    shape.quadraticCurveTo(0.18, 0.92, 0.42, 0.8);
-    shape.quadraticCurveTo(0.72, 0.64, 0.56, 0.34);
-    shape.lineTo(0.66, -0.34);
-    shape.quadraticCurveTo(0.66, -0.46, 0.58, -0.46);
-    shape.closePath();
+    // 挤出并加大倒角，得到鼓鼓的软垫轮廓
+    const puff = (shape, depth, bevel, material) => {
+        const geometry = new THREE.ExtrudeGeometry(shape, {
+            depth, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel,
+            bevelSegments: 10, curveSegments: 32,
+        });
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+        return mesh;
+    };
 
-    const geo = new THREE.ExtrudeGeometry(shape, {
-        depth: 0.3,
-        bevelEnabled: true,
-        bevelThickness: 0.12,
-        bevelSize: 0.11,
-        bevelSegments: 8,
-        curveSegments: 24,
-    });
-    geo.center();
+    // 坐垫（俯视圆角形）
+    const plan = (w, d, r) => {
+        const s = new THREE.Shape(), x = w / 2, y = d / 2;
+        s.moveTo(-x + r, -y);
+        s.lineTo(x - r, -y);
+        s.quadraticCurveTo(x, -y, x, -y + r);
+        s.lineTo(x, y - r);
+        s.quadraticCurveTo(x, y, x - r, y);
+        s.lineTo(-x + r, y);
+        s.quadraticCurveTo(-x, y, -x, y - r);
+        s.lineTo(-x, -y + r);
+        s.quadraticCurveTo(-x, -y, -x + r, -y);
+        return s;
+    };
+    const seat = puff(plan(1.6, 1.25, 0.36), 0.08, 0.14, tan);
+    seat.rotation.x = -Math.PI / 2;
+    seat.position.set(0, 0.14, 0.12);
+    const seatTop = puff(plan(1.38, 1.02, 0.32), 0.01, 0.06, cream);
+    seatTop.rotation.x = -Math.PI / 2;
+    seatTop.position.set(0, 0.36, 0.14);
 
-    const bread = new THREE.Mesh(geo, breadMat);
-    bread.position.y = 0.55;
-    bread.rotation.x = -0.16;
-    bread.castShadow = true;
-    bread.receiveShadow = true;
-    group.add(bread);
+    // 靠背下段
+    const lower = new THREE.Shape();
+    lower.moveTo(-0.69, 0.08);
+    lower.lineTo(0.69, 0.08);
+    lower.lineTo(0.66, 0.82);
+    lower.lineTo(-0.66, 0.82);
+    const lowerBack = puff(lower, 0.12, 0.11, tan);
 
-    // 白色面包芯正面
-    const coreShape = new THREE.Shape();
-    coreShape.moveTo(-0.44, -0.3);
-    coreShape.lineTo(0.44, -0.3);
-    coreShape.quadraticCurveTo(0.42, 0.25, 0.3, 0.5);
-    coreShape.quadraticCurveTo(0.14, 0.64, 0, 0.55);
-    coreShape.quadraticCurveTo(-0.14, 0.64, -0.3, 0.5);
-    coreShape.quadraticCurveTo(-0.42, 0.25, -0.44, -0.3);
-    const coreGeo = new THREE.ExtrudeGeometry(coreShape, {
-        depth: 0.045,
-        bevelEnabled: true,
-        bevelThickness: 0.025,
-        bevelSize: 0.03,
-        bevelSegments: 4,
-    });
-    coreGeo.center();
+    // 靠背上段：三个圆鼓的吐司顶
+    const toast = new THREE.Shape();
+    toast.moveTo(-0.64, 0.72);
+    toast.lineTo(0.64, 0.72);
+    toast.bezierCurveTo(0.86, 0.84, 0.9, 1.3, 0.46, 1.28);
+    toast.bezierCurveTo(0.36, 1.53, -0.36, 1.53, -0.46, 1.28);
+    toast.bezierCurveTo(-0.9, 1.3, -0.86, 0.84, -0.64, 0.72);
+    const top = puff(toast, 0.12, 0.11, crust);
 
-    const coreMat = new THREE.MeshPhysicalMaterial({
-        color: '#FFF8EA',
-        roughness: 0.96,
-        sheen: 0.7,
-        sheenColor: '#FFFFFF',
-    });
-    const core = new THREE.Mesh(coreGeo, coreMat);
-    core.position.set(0, 0.55, 0.22);
-    core.rotation.x = -0.16;
-    group.add(core);
+    // 奶白色吐司芯
+    const face = new THREE.Shape();
+    face.moveTo(-0.58, 0.32);
+    face.lineTo(0.58, 0.32);
+    face.lineTo(0.57, 0.8);
+    face.bezierCurveTo(0.76, 0.9, 0.76, 1.23, 0.4, 1.2);
+    face.bezierCurveTo(0.32, 1.42, -0.32, 1.42, -0.4, 1.2);
+    face.bezierCurveTo(-0.76, 1.23, -0.76, 0.9, -0.57, 0.8);
+    const core = puff(face, 0.03, 0.08, cream);
 
-    // 小表情
-    const eyeMat = new THREE.MeshBasicMaterial({ color: '#4A392E' });
-    [-0.12, 0.12].forEach((x) => {
-        const eye = new THREE.Mesh(new THREE.CircleGeometry(0.024, 12), eyeMat);
-        eye.position.set(x, 0.59, 0.275);
-        eye.rotation.x = -0.16;
-        group.add(eye);
-    });
+    // 背面同样是奶白吐司芯，四周露出面包边
+    const rear = new THREE.Shape();
+    rear.moveTo(-0.55, 0.12);
+    rear.lineTo(0.55, 0.12);
+    rear.lineTo(0.57, 0.8);
+    rear.bezierCurveTo(0.76, 0.9, 0.76, 1.23, 0.4, 1.2);
+    rear.bezierCurveTo(0.32, 1.42, -0.32, 1.42, -0.4, 1.2);
+    rear.bezierCurveTo(-0.76, 1.23, -0.76, 0.9, -0.57, 0.8);
+    const rearCore = puff(rear, 0.03, 0.08, cream);
 
-    const blushMat = new THREE.MeshBasicMaterial({
-        color: '#E7A28A',
-        transparent: true,
-        opacity: 0.42,
-    });
-    [-0.26, 0.26].forEach((x) => {
-        const blush = new THREE.Mesh(new THREE.CircleGeometry(0.07, 16), blushMat);
-        blush.position.set(x, 0.53, 0.27);
-        blush.rotation.x = -0.16;
-        group.add(blush);
-    });
+    // 靠背整体绕坐垫后缘略微后仰
+    const back = new THREE.Group();
+    group.add(back);
+    for (const mesh of [lowerBack, top]) mesh.position.z = -0.06;
+    core.position.z = 0.1;
+    top.position.z = -0.066;
+    rearCore.position.z = -0.14;
+    back.add(lowerBack, top, core, rearCore);
+    back.position.z = -0.4;
+    back.rotation.x = -0.16;
 
-    addSoftShadow(group, 1.55, 0.65, 0.32, 0.012);
-
+    addSoftShadow(group, 1.9, 1.5, 0.3, 0.012);
     return group;
 }
 
@@ -983,139 +989,22 @@ function createPlushMaps(base, highlight, shadow, seed = 1) {
 
 function createCatTree() {
     const group = new THREE.Group();
-    group.name = 'CurlyFleeceCatTower';
+    group.name = 'PlushCatTower';
 
-    // Scanned Curly Teddy fleece is the color/normal/roughness base.
-    const creamMat = new THREE.MeshPhysicalMaterial({
-        color: '#F8EFE2',
-        roughness: 1,
-        sheen: 0.9,
-        sheenRoughness: 1,
-        sheenColor: '#FFF5E9',
-    });
-    const greenMat = new THREE.MeshPhysicalMaterial({
-        color: '#A3C77B',
-        roughness: 1,
-        sheen: 0.92,
-        sheenRoughness: 1,
-        sheenColor: '#C4DDA6',
-    });
-
-    const textureLoader = new THREE.TextureLoader();
-    const textureFiles = [
-        { key: 'map', file: 'curly_teddy_natural_diff_4k.jpg', color: true },
-        { key: 'normalMap', file: 'curly_teddy_natural_nor_gl_4k.png', color: false },
-        { key: 'roughnessMap', file: 'curly_teddy_natural_rough_4k.jpg', color: false },
-    ];
-    const fabricRepeat = 1.1;
-    for (const entry of textureFiles) {
-        textureLoader.load(
-            './assets/materials/' + entry.file,
-            (texture) => {
-                texture.colorSpace = entry.color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-                texture.wrapS = THREE.RepeatWrapping;
-                texture.wrapT = THREE.RepeatWrapping;
-                texture.repeat.set(fabricRepeat, fabricRepeat);
-                texture.anisotropy = 8;
-                texture.generateMipmaps = true;
-                texture.minFilter = THREE.LinearMipmapLinearFilter;
-                for (const material of [creamMat, greenMat]) {
-                    material[entry.key] = texture;
-                    material.needsUpdate = true;
-                }
-                creamMat.normalScale.set(0.72, 0.72);
-                greenMat.normalScale.set(0.72, 0.72);
-                console.info('[CatTree] loaded scanned fleece:', entry.file);
-            },
-            undefined,
-            (error) => console.error(
-                '[CatTree] scanned fleece map failed:',
-                './assets/materials/' + entry.file,
-                error
-            )
-        );
-    }
-
-    const lowPower = typeof window !== 'undefined' && (
-        window.matchMedia?.('(pointer: coarse)').matches ||
-        window.matchMedia?.('(max-width: 760px)').matches
-    );
-
-    // A small curled tube, not a cone spike: the repeated loops form a dense
-    // teddy/sherpa pile with soft curled tips visible at normal scene distance.
-    const curlPath = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0.00, 0.00, 0.00),
-        new THREE.Vector3(-0.12, 0.22, 0.025),
-        new THREE.Vector3(-0.18, 0.48, 0.045),
-        new THREE.Vector3(-0.04, 0.72, 0.035),
-        new THREE.Vector3(0.18, 0.88, 0.005),
-        new THREE.Vector3(0.28, 0.70, -0.045),
-        new THREE.Vector3(0.18, 0.54, -0.085),
-    ]);
-    const curlGeometry = new THREE.TubeGeometry(curlPath, 5, 0.15, 2, false);
-    const fiberMaterial = new THREE.MeshStandardMaterial({
-        color: '#FFFFFF',
-        roughness: 1,
-        metalness: 0,
-        // Per-instance tint is supplied by InstancedMesh#setColorAt.
-        // Avoid vertexColors here because the shared curl geometry has no color attribute.
-        vertexColors: false,
-        side: THREE.DoubleSide,
-    });
-
-    const samplePosition = new THREE.Vector3();
-    const sampleNormal = new THREE.Vector3();
-    const tangent = new THREE.Vector3();
-    const direction = new THREE.Vector3();
-    const up = new THREE.Vector3(0, 1, 0);
-    const dummy = new THREE.Object3D();
-
-    function addCurlyPile(mesh, count, colorHex, seed, lengthMin = 0.014, lengthMax = 0.022) {
-        const random = rng(seed);
-        const sampler = new MeshSurfaceSampler(mesh)
-            .setRandomGenerator(random)
-            .build();
-        const pile = new THREE.InstancedMesh(curlGeometry, fiberMaterial, count);
-        pile.name = mesh.name + '-curly-teddy-pile';
-        pile.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-        pile.castShadow = false;
-        pile.receiveShadow = false;
-        pile.frustumCulled = false;
-        pile.renderOrder = 2;
-
-        const baseColor = new THREE.Color(colorHex);
-        for (let i = 0; i < count; i++) {
-            sampler.sample(samplePosition, sampleNormal);
-            if (sampleNormal.lengthSq() < 0.0001) sampleNormal.set(0, 1, 0);
-            sampleNormal.normalize();
-
-            tangent.set(random() - 0.5, random() - 0.5, random() - 0.5);
-            tangent.addScaledVector(sampleNormal, -tangent.dot(sampleNormal));
-            if (tangent.lengthSq() < 0.0001) tangent.set(1, 0, 0);
-            tangent.normalize();
-
-            // Keep curls close to the surface; a little lay direction prevents spikes.
-            direction.copy(sampleNormal)
-                .addScaledVector(tangent, (random() - 0.5) * 0.30)
-                .normalize();
-
-            const length = lengthMin + random() * (lengthMax - lengthMin);
-            const width = 0.008 + random() * 0.0045;
-            dummy.position.copy(samplePosition).addScaledVector(direction, length * 0.035);
-            dummy.quaternion.setFromUnitVectors(up, direction);
-            dummy.rotateY(random() * Math.PI * 2);
-            dummy.scale.set(width, length, width);
-            dummy.updateMatrix();
-            pile.setMatrixAt(i, dummy.matrix);
-
-            const shade = 0.82 + random() * 0.30;
-            pile.setColorAt(i, baseColor.clone().multiplyScalar(shade));
-        }
-        pile.instanceMatrix.needsUpdate = true;
-        if (pile.instanceColor) pile.instanceColor.needsUpdate = true;
-        mesh.add(pile);
-        return pile;
-    }
+    // 短绒布：颜色取自参考图，用低对比纹理和柔光泽表现绒感
+    const plush = (base, highlight, shadow, sheen, seed) => {
+        const maps = createPlushMaps(base, highlight, shadow, seed);
+        return new THREE.MeshPhysicalMaterial({
+            ...maps,
+            normalScale: new THREE.Vector2(0.45, 0.45),
+            roughness: 1,
+            sheen: 0.45,
+            sheenRoughness: 0.9,
+            sheenColor: new THREE.Color(sheen),
+        });
+    };
+    const creamMat = plush('#D8C2A2', '#EAD9BE', '#BFA684', '#F3E3C8', 2201);
+    const greenMat = plush('#8FA56C', '#A8BC84', '#748A55', '#BCCD99', 2202);
 
     function addMesh(geometry, material, name, position) {
         const mesh = new THREE.Mesh(geometry, material);
@@ -1127,179 +1016,106 @@ function createCatTree() {
         return mesh;
     }
 
-    // Custom shallow-dish surface: perimeter stays high while the center sinks
-    // gently, matching the padded, non-flat top platform in the reference image.
-    function createDishedTopSurface(width, depth, topY, depression) {
-        const xSegments = 40;
-        const zSegments = 20;
-        const positions = [];
-        const uvs = [];
-        const indices = [];
-        for (let iz = 0; iz <= zSegments; iz++) {
-            const v = iz / zSegments;
-            const zNorm = v * 2 - 1;
-            for (let ix = 0; ix <= xSegments; ix++) {
-                const u = ix / xSegments;
-                const xNorm = u * 2 - 1;
-                const edge = Math.max(Math.abs(xNorm), Math.abs(zNorm));
-                const smooth = edge * edge * (3 - 2 * edge);
-                const y = topY - depression * (1 - smooth);
-                positions.push(
-                    xNorm * width * 0.5,
-                    y,
-                    zNorm * depth * 0.5
-                );
-                uvs.push(u, v);
+    // ── 几何：按参考图建模。单位先按“米”描述，再乘 S 放进场景 ──
+    const S = 3.0, R = 0.165, DOOR_W = 0.075;
+    const DOORS = [[0, 0.63, 0.83], [90, 0.39, 0.59]]; // [角度, 门底, 门顶]
+    const at = (deg, y, r) => {
+        const t = THREE.MathUtils.degToRad(deg);
+        return new THREE.Vector3(Math.sin(t) * r, y, Math.cos(t) * r).multiplyScalar(S);
+    };
+    const inDoor = (deg, y) => DOORS.some(([d, lo, hi]) => {
+        const x = THREE.MathUtils.degToRad(((deg - d + 540) % 360) - 180) * R;
+        const s = hi - DOOR_W;
+        return Math.abs(x) < DOOR_W && y > lo && (y < s || Math.hypot(x, y - s) < DOOR_W);
+    });
+
+    // 圆柱树干，门洞处直接挖空
+    const trunkGeometry = new THREE.CylinderGeometry(R * S, R * S, 0.85 * S, 180, 100, true);
+    trunkGeometry.translate(0, 0.475 * S, 0);
+    const p = trunkGeometry.attributes.position, idx = trunkGeometry.index.array, kept = [];
+    for (let i = 0; i < idx.length; i += 3) {
+        let x = 0, y = 0, z = 0;
+        for (let k = 0; k < 3; k++) {
+            x += p.getX(idx[i + k]) / 3; y += p.getY(idx[i + k]) / 3; z += p.getZ(idx[i + k]) / 3;
+        }
+        if (!inDoor(THREE.MathUtils.radToDeg(Math.atan2(x, z)), y / S)) kept.push(idx[i], idx[i + 1], idx[i + 2]);
+    }
+    trunkGeometry.setIndex(kept);
+    const tower = addMesh(trunkGeometry, creamMat, 'cat-tree-trunk', [0, 0, 0]);
+
+    const hollow = new THREE.Mesh(
+        new THREE.CylinderGeometry((R - 0.03) * S, (R - 0.03) * S, 0.84 * S, 64, 1, true),
+        new THREE.MeshBasicMaterial({ color: '#3A2B1F', side: THREE.DoubleSide })
+    );
+    hollow.position.y = 0.475 * S;
+    group.add(hollow);
+
+    function addTube(points, radius, name, material = creamMat, closed = false) {
+        const curve = new THREE.CatmullRomCurve3(points, closed, 'centripetal');
+        const mesh = addMesh(
+            new THREE.TubeGeometry(curve, 96, radius * S, 14, closed), material, name, [0, 0, 0]
+        );
+        if (!closed) {
+            for (const end of [points[0], points[points.length - 1]]) {
+                addMesh(new THREE.SphereGeometry(radius * S, 14, 10), material, name + '-cap', end.toArray());
             }
         }
-        for (let iz = 0; iz < zSegments; iz++) {
-            for (let ix = 0; ix < xSegments; ix++) {
-                const a = iz * (xSegments + 1) + ix;
-                const b = a + 1;
-                const c = a + xSegments + 1;
-                const d = c + 1;
-                indices.push(a, c, b, b, c, d);
-            }
-        }
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-        geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-        geometry.setIndex(indices);
-        geometry.computeVertexNormals();
-        return geometry;
+        return mesh;
     }
 
-    // Rectangular green upholstered base.
-    const foot = addMesh(
-        new RoundedBoxGeometry(2.02, 0.22, 1.48, 16, 0.105),
-        greenMat,
-        'green-rounded-rectangular-foot',
-        [0, 0.12, 0]
-    );
+    const trims = [];
+    for (const [d, lo, hi] of DOORS) {
+        const s = hi - DOOR_W, r = R + 0.01;
+        const deg = (x) => d + THREE.MathUtils.radToDeg(x / R);
+        const pts = [at(deg(-DOOR_W), lo, r), at(deg(-DOOR_W), (lo + s) / 2, r)];
+        for (let i = 0; i <= 8; i++) {
+            const a = Math.PI * (1 - i / 8);
+            pts.push(at(deg(Math.cos(a) * DOOR_W), s + Math.sin(a) * DOOR_W, r));
+        }
+        pts.push(at(deg(DOOR_W), (lo + s) / 2, r), at(deg(DOOR_W), lo, r));
+        trims.push(addTube(pts, 0.022, 'door-frame'));
+    }
 
-    // Narrower central body: slightly reduced width and depth compared with
-    // the previous revision, but still a soft upholstered cubby silhouette.
-    const outer = new THREE.Shape();
-    outer.moveTo(-0.53, 0);
-    outer.lineTo(0.53, 0);
-    outer.lineTo(0.53, 2.20);
-    outer.bezierCurveTo(0.53, 2.48, 0.31, 2.64, 0, 2.64);
-    outer.bezierCurveTo(-0.31, 2.64, -0.53, 2.48, -0.53, 2.20);
-    outer.closePath();
+    // 树藤：[角度, 高度] 控制点；0 度为正面，90 度为右侧
+    const VINES = [
+        [[-52, .05], [-45, .3], [-55, .52], [-38, .7], [-40, .83], [-22, .89]],
+        [[-30, .05], [-35, .22], [-20, .42], [-38, .6], [-55, .75], [-60, .89]],
+        [[-10, .05], [-20, .25], [-42, .42], [-70, .55], [-75, .89]],
+        [[12, .05], [5, .2], [-15, .4], [-28, .55], [-31, .65]],
+        [[36, .05], [25, .2], [8, .38], [-12, .5], [-30, .62]],
+        [[58, .05], [48, .18], [35, .35], [38, .52], [52, .66], [37, .78], [40, .89]],
+        [[30, .6], [45, .63], [62, .7], [90, .69], [120, .66], [135, .5], [122, .33], [90, .31], [58, .35], [45, .48], [30, .6]],
+        [[72, .05], [80, .18], [68, .31]],
+        [[105, .05], [100, .2], [128, .34], [145, .6], [135, .89]],
+        [[90, .69], [84, .78], [86, .89]],
+        [[-90, .05], [-105, .35], [-95, .6], [-115, .89]],
+        [[150, .05], [170, .4], [155, .89]],
+    ];
+    for (const vine of VINES) {
+        trims.push(addTube(vine.map(([d, y]) => at(d, y, R + 0.012)), 0.022, 'vine'));
+    }
 
-    // One entrance only, raised to the upper sleeping level and slightly wider
-    // than the previous too-small version.
-    const inner = new THREE.Path();
-    inner.moveTo(-0.245, 1.30);
-    inner.lineTo(-0.245, 2.02);
-    inner.bezierCurveTo(-0.245, 2.19, -0.14, 2.32, 0, 2.32);
-    inner.bezierCurveTo(0.14, 2.32, 0.245, 2.19, 0.245, 2.02);
-    inner.lineTo(0.245, 1.30);
-    inner.closePath();
-    outer.holes.push(inner);
+    const box = (w, h, d, radius) => new RoundedBoxGeometry(w * S, h * S, d * S, 8, radius * S);
 
-    const towerGeometry = new THREE.ExtrudeGeometry(outer, {
-        depth: 0.82,
-        bevelEnabled: true,
-        bevelSegments: 7,
-        steps: 1,
-        bevelSize: 0.045,
-        bevelThickness: 0.055,
-        curveSegments: 44,
+    const foot = addMesh(new THREE.CylinderGeometry(0.235 * S, 0.24 * S, 0.06 * S, 96), creamMat, 'round-base', [0, 0.03 * S, 0]);
+    const topPlatform = addMesh(box(0.58, 0.06, 0.54, 0.028), greenMat, 'top-pad', [0, 0.915 * S, 0]);
+    const rimPts = [];
+    for (let i = 0; i < 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const q = (v) => Math.sign(v) * Math.abs(v) ** 0.25;
+        rimPts.push(new THREE.Vector3(q(Math.sin(a)) * 0.278, 0.955, q(Math.cos(a)) * 0.258).multiplyScalar(S));
+    }
+    const rim = addTube(rimPts, 0.042, 'top-rim', greenMat, true);
+
+    const steps = [[0, 0.61], [90, 0.37], [-80, 0.175]].map(([deg, y], i) => {
+        const step = addMesh(box(0.27, 0.07, 0.19, 0.033), greenMat, 'step-' + i, at(deg, y, R + 0.085).toArray());
+        step.rotation.y = THREE.MathUtils.degToRad(deg);
+        trims.push(addTube([at(deg, y - 0.105, R - 0.015), at(deg, y - 0.03, R + 0.08)], 0.033, 'step-support'));
+        return step;
     });
-    towerGeometry.computeVertexNormals();
-    const tower = addMesh(
-        towerGeometry,
-        creamMat,
-        'narrow-cream-plush-tower-with-upper-arched-opening',
-        [0, 0.20, -0.41]
-    );
 
-    // Dark backing is exactly matched to the raised arch contour.
-    const recessShape = new THREE.Shape();
-    recessShape.moveTo(-0.238, 1.305);
-    recessShape.lineTo(0.238, 1.305);
-    recessShape.lineTo(0.238, 2.02);
-    recessShape.bezierCurveTo(0.238, 2.18, 0.135, 2.295, 0, 2.295);
-    recessShape.bezierCurveTo(-0.135, 2.295, -0.238, 2.18, -0.238, 2.02);
-    recessShape.closePath();
-    const recess = new THREE.Mesh(
-        new THREE.ShapeGeometry(recessShape, 44),
-        new THREE.MeshBasicMaterial({ color: '#211B16', side: THREE.DoubleSide })
-    );
-    recess.name = 'single-upper-dark-arched-recess';
-    recess.position.set(0, 0.20, -0.005);
-    group.add(recess);
-
-    // Top cushion touches the body: its lower face is exactly at the body's top.
-    const topPlatform = addMesh(
-        new RoundedBoxGeometry(1.92, 0.28, 0.82, 18, 0.135),
-        greenMat,
-        'top-rounded-green-cushion-with-sunken-center',
-        [0, 2.98, 0]
-    );
-    const topSurface = addMesh(
-        createDishedTopSurface(1.62, 0.54, 3.12, 0.065),
-        greenMat,
-        'top-platform-gently-recessed-center',
-        [0, 0, 0]
-    );
-
-    // Side cushions are aligned to and slightly overlap the narrower body.
-    const leftPlatform = addMesh(
-        new THREE.SphereGeometry(1, 64, 40),
-        greenMat,
-        'left-oval-green-platform',
-        [-0.82, 1.83, 0.12]
-    );
-    leftPlatform.scale.set(0.64, 0.145, 0.40);
-
-    const rightPlatform = addMesh(
-        new THREE.SphereGeometry(1, 64, 40),
-        greenMat,
-        'right-oval-green-platform',
-        [0.82, 1.30, 0.12]
-    );
-    rightPlatform.scale.set(0.66, 0.15, 0.41);
-
-    // Short cream joins tuck the pads into the column so they do not float.
-    const leftSupport = addMesh(
-        new RoundedBoxGeometry(0.18, 0.34, 0.24, 10, 0.07),
-        creamMat,
-        'left-platform-cream-join',
-        [-0.55, 1.68, -0.02]
-    );
-    const rightSupport = addMesh(
-        new RoundedBoxGeometry(0.18, 0.32, 0.24, 10, 0.07),
-        creamMat,
-        'right-platform-cream-join',
-        [0.55, 1.16, -0.02]
-    );
-
-    // Dense curled loops make the plush pile visible at the story-scene scale.
-    // The loop geometry is low-poly and shared; InstancedMesh keeps draw calls low.
-    const countScale = lowPower ? 0.42 : 1;
-    const pile = {
-        tower: addCurlyPile(tower, Math.round(150000 * countScale), '#E9DCCB', 2201, 0.014, 0.022),
-        foot: addCurlyPile(foot, Math.round(19000 * countScale), '#91B16A', 2202, 0.012, 0.019),
-        left: addCurlyPile(leftPlatform, Math.round(8500 * countScale), '#91B16A', 2203, 0.012, 0.019),
-        right: addCurlyPile(rightPlatform, Math.round(8500 * countScale), '#91B16A', 2204, 0.012, 0.019),
-        leftJoin: addCurlyPile(leftSupport, Math.round(1500 * countScale), '#E9DCCB', 2205, 0.010, 0.017),
-        rightJoin: addCurlyPile(rightSupport, Math.round(1500 * countScale), '#E9DCCB', 2206, 0.010, 0.017),
-        top: addCurlyPile(topSurface, Math.round(14500 * countScale), '#91B16A', 2207, 0.012, 0.019),
-    };
-
-    addSoftShadow(group, 2.55, 1.95, 0.22, 0.012);
-    group.userData = {
-        foot,
-        tower,
-        recess,
-        topPlatform,
-        topSurface,
-        leftPlatform,
-        rightPlatform,
-        fibers: pile,
-    };
+    addSoftShadow(group, 2.0, 2.0, 0.22, 0.012);
+    group.userData = { foot, tower, topPlatform, steps };
     return group;
 }
 /* =========================================================
@@ -1458,105 +1274,369 @@ function createBackWall(wallMaps) {
 /* =========================================================
    茶桌 + 暖灯
    ========================================================= */
-function createTeaCorner(floorWoodMaps) {
+/* 日式暖桌：圆角长方台面 + 下层薄板 + 四条圆角桌腿（带脚套） */
+function createTeaCorner() {
     const group = new THREE.Group();
+    group.name = 'KotatsuTable';
 
-    const topMat = makePBR(floorWoodMaps, {
-        roughness: 0.8,
-        normalScale: 0.5,
-        clearcoat: 0.35,
-        clearcoatRoughness: 0.28,
-        envMapIntensity: 0.85,
+    const woodTexture = (base, seed, vertical) => {
+        const rnd = rng(seed);
+        const canvas = createCanvas(1024, 1024);
+        const g = canvas.getContext('2d');
+        g.fillStyle = base;
+        g.fillRect(0, 0, 1024, 1024);
+        for (let i = 0; i < 2600; i++) {
+            g.strokeStyle = rnd() > 0.35 ? '#7A4B28' : '#E2B483';
+            g.globalAlpha = 0.05 + rnd() * 0.16;
+            g.lineWidth = 0.6 + rnd() * 1.8;
+            const x = rnd() * 1024, y = rnd() * 1024, len = 40 + rnd() * 260;
+            g.beginPath();
+            g.moveTo(x, y);
+            g.quadraticCurveTo(x + len / 2, y + (rnd() - 0.5) * 8, x + len, y);
+            g.stroke();
+        }
+        const t = makeTexture(canvas, { srgb: true, repeat: [0.45, 0.9] });
+        if (vertical) t.rotation = Math.PI / 2;
+        return t;
+    };
+    const wood = (base, seed, vertical = false) => new THREE.MeshPhysicalMaterial({
+        map: woodTexture(base, seed, vertical),
+        roughness: 0.55,
+        clearcoat: 0.18,
+        clearcoatRoughness: 0.4,
+        envMapIntensity: 0.55,
     });
-    const darkWood = new THREE.MeshPhysicalMaterial({
-        color: '#6E4A2C',
-        roughness: 0.7,
-        clearcoat: 0.25,
-        envMapIntensity: 0.7,
-    });
+    const topMat = wood('#B27A48', 11);
+    const underMat = wood('#965F38', 12);
+    const legMat = wood('#C49563', 13, true);
 
-    const top = new THREE.Mesh(new RoundedBoxGeometry(1.45, 0.085, 0.95, 4, 0.04), topMat);
-    top.position.y = 0.34;
+    // 圆角矩形挤出体，y 为底面高度
+    const slab = (w, d, h, r, material, x, y, z) => {
+        const b = Math.min(0.015, h / 3);
+        const hw = w / 2 - b, hd = d / 2 - b, c = r - b;
+        const s = new THREE.Shape();
+        s.moveTo(-hw + c, -hd);
+        s.lineTo(hw - c, -hd);
+        s.quadraticCurveTo(hw, -hd, hw, -hd + c);
+        s.lineTo(hw, hd - c);
+        s.quadraticCurveTo(hw, hd, hw - c, hd);
+        s.lineTo(-hw + c, hd);
+        s.quadraticCurveTo(-hw, hd, -hw, hd - c);
+        s.lineTo(-hw, -hd + c);
+        s.quadraticCurveTo(-hw, -hd, -hw + c, -hd);
+        const geometry = new THREE.ExtrudeGeometry(s, {
+            depth: h - 2 * b, bevelThickness: b, bevelSize: b, bevelSegments: 4, curveSegments: 16,
+        });
+        geometry.rotateX(-Math.PI / 2);
+        geometry.translate(0, b, 0);
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+        return mesh;
+    };
+
+    const W = 3.2, D = 1.6, H = 0.93;
+    slab(W, D, 0.11, 0.24, topMat, 0, H - 0.11, 0);
+    slab(W - 0.07, D - 0.07, 0.05, 0.22, underMat, 0, H - 0.16, 0);
+    for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+            const x = sx * (W / 2 - 0.27), z = sz * (D / 2 - 0.23);
+            slab(0.2, 0.2, 0.12, 0.075, legMat, x, 0, z);            // 脚套
+            slab(0.19, 0.19, 0.01, 0.07, underMat, x, 0.118, z);     // 接缝
+            slab(0.2, 0.2, H - 0.285, 0.075, legMat, x, 0.126, z);   // 桌腿
+        }
+    }
+    addSoftShadow(group, W * 1.1, D * 1.1, 0.25, 0.012);
+    return group;
+}
+
+/* 共用：画布贴图 */
+function paint(w, h, draw) {
+    const c = createCanvas(w, h);
+    draw(c.getContext('2d'), w, h);
+    return makeTexture(c, { srgb: true });
+}
+function softBox(parent, w, h, d, r, material, x, y, z) {
+    const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 8, r), material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+}
+
+/* 带书架的小边桌 */
+function createMagazineTable() {
+    const group = new THREE.Group();
+    group.name = 'MagazineSideTable';
+    const oak = new THREE.MeshStandardMaterial({
+        roughness: 0.6,
+        map: paint(512, 512, (g) => {
+            const rnd = rng(91);
+            g.fillStyle = '#AD7F50';
+            g.fillRect(0, 0, 512, 512);
+            for (let i = 0; i < 900; i++) {
+                g.fillStyle = rnd() > 0.35 ? 'rgba(96,60,32,0.22)' : 'rgba(225,188,138,0.2)';
+                g.fillRect(rnd() * 512, rnd() * 512, 20 + rnd() * 140, 1 + rnd() * 2);
+            }
+        }),
+    });
+    // 两侧弧形的台面
+    const s = new THREE.Shape();
+    s.moveTo(-0.44, -0.3);
+    s.lineTo(0.44, -0.3);
+    s.quadraticCurveTo(0.6, 0, 0.44, 0.3);
+    s.lineTo(-0.44, 0.3);
+    s.quadraticCurveTo(-0.6, 0, -0.44, -0.3);
+    const top = new THREE.Mesh(new THREE.ExtrudeGeometry(s, {
+        depth: 0.05, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 4, curveSegments: 24,
+    }), oak);
+    top.rotation.x = -Math.PI / 2;
+    top.position.y = 0.99;
     top.castShadow = true;
-    top.receiveShadow = true;
     group.add(top);
 
-    [
-        [-0.58, -0.34],
-        [0.58, -0.34],
-        [-0.58, 0.34],
-        [0.58, 0.34],
-    ].forEach(([x, z]) => {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.3, 0.075), darkWood);
-        leg.position.set(x, 0.15, z);
-        leg.castShadow = true;
-        group.add(leg);
+    for (const x of [-0.42, 0.42]) {
+        for (const z of [-0.22, 0.22]) softBox(group, 0.055, 0.98, 0.075, 0.012, oak, x, 0.49, z);
+        softBox(group, 0.055, 0.07, 0.44, 0.012, oak, x, 0.075, 0);
+        softBox(group, 0.07, 0.06, 0.54, 0.012, oak, x, 0.95, 0);
+    }
+    softBox(group, 0.84, 0.07, 0.04, 0.01, oak, 0, 0.945, -0.2);
+    softBox(group, 0.8, 0.035, 0.34, 0.01, oak, 0, 0.2, 0.08);
+    softBox(group, 0.92, 0.1, 0.045, 0.012, oak, 0, 0.24, 0.27);
+
+    const book = (w, h, x, z, cover) => {
+        const edge = new THREE.MeshStandardMaterial({ color: '#EEE8DC', roughness: 0.9 });
+        const front = new THREE.MeshStandardMaterial({ map: paint(512, Math.round(512 * h / w), cover), roughness: 0.75 });
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.045), [edge, edge, edge, edge, front, edge]);
+        mesh.position.set(x, 0.218 + h / 2, z);
+        mesh.castShadow = true;
+        group.add(mesh);
+    };
+    const text = (g, str, x, y, size, color) => {
+        g.fillStyle = color;
+        g.font = `bold ${size}px serif`;
+        g.textAlign = 'center';
+        g.fillText(str, x, y);
+    };
+    book(0.42, 0.55, -0.18, 0.07, (g, w, h) => {
+        g.fillStyle = '#8CC4E4';
+        g.fillRect(0, 0, w, h);
+        text(g, '2023', w * 0.35, 70, 56, '#C63B3B');
+        text(g, '日帰り旅', w / 2, 180, 112, '#1F4E9B');
     });
-
-    // 茶壶（陶瓷物理材质）
-    const potMat = new THREE.MeshPhysicalMaterial({
-        color: '#566C5A',
-        roughness: 0.34,
-        metalness: 0.04,
-        clearcoat: 0.75,
-        clearcoatRoughness: 0.16,
-        envMapIntensity: 1.0,
+    book(0.34, 0.42, -0.1, 0.17, (g, w, h) => {
+        g.fillStyle = '#F5F3EE';
+        g.fillRect(0, 0, w, h);
+        g.strokeStyle = '#9A9A9A';
+        g.lineWidth = 3;
+        for (let r = 16; r < 165; r += 12) {
+            g.beginPath();
+            g.ellipse(w / 2, h * 0.47, r * 0.8, r, 0, 0, Math.PI * 1.85);
+            g.stroke();
+        }
+        text(g, '人类简史', w / 2, h * 0.5, 100, '#D23A32');
     });
-    const pot = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 16), potMat);
-    pot.scale.y = 0.84;
-    pot.position.set(-0.24, 0.47, 0.02);
-    pot.castShadow = true;
-    group.add(pot);
-
-    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.015, 0.15, 8), potMat);
-    spout.rotation.z = -0.9;
-    spout.position.set(-0.35, 0.49, 0.02);
-    group.add(spout);
-
-    // 茶杯
-    const cupMat = new THREE.MeshPhysicalMaterial({
-        color: '#F2E5C8',
-        roughness: 0.42,
-        clearcoat: 0.6,
-        clearcoatRoughness: 0.2,
+    book(0.44, 0.52, 0.19, 0.14, (g, w, h) => {
+        g.fillStyle = '#C6A0CB';
+        g.fillRect(0, 0, w, h);
+        text(g, 'Premium', 110, 62, 40, '#222');
+        text(g, 'Kyoto', 340, 80, 76, '#111');
+        text(g, 'まだまだ知らない京都、街歩きガイド。', w / 2, 145, 27, '#222');
+        const colors = ['#E8766A', '#F2D38A', '#7FB8A4', '#FFF4E0', '#8D6E63'];
+        for (let i = 0; i < 35; i++) {
+            g.fillStyle = colors[(i * 3) % 5];
+            g.beginPath();
+            g.arc(55 + (i % 7) * 67, 215 + Math.floor(i / 7) * 80, 24, 0, Math.PI * 2);
+            g.fill();
+        }
     });
-    [
-        [0.14, 0.1],
-        [0.27, -0.12],
-    ].forEach(([x, z]) => {
-        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.04, 0.07, 16), cupMat);
-        cup.position.set(x, 0.42, z);
-        cup.castShadow = true;
-        group.add(cup);
+    addSoftShadow(group, 1.2, 0.8, 0.25, 0.012);
+    return group;
+}
+
+/* 双人灯芯绒沙发 + 抱枕 + 格纹毯 */
+function createSofa() {
+    const group = new THREE.Group();
+    group.name = 'CorduroySofa';
+    // 灯芯绒：细密竖条，颜色取自参考图
+    const ribs = (draw) => {
+        const texture = paint(512, 512, draw);
+        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+        texture.repeat.set(1.5, 1.5);
+        return texture;
+    };
+    const stripes = (g, base, dark, light) => {
+        g.fillStyle = base;
+        g.fillRect(0, 0, 512, 512);
+        for (let x = 0; x < 512; x += 16) {
+            g.fillStyle = dark;
+            g.fillRect(x, 0, 5, 512);
+            g.fillStyle = light;
+            g.fillRect(x + 7, 0, 5, 512);
+        }
+    };
+    const height = createCanvas(512, 512);
+    stripes(height.getContext('2d'), '#808080', '#505050', '#B0B0B0');
+    const bump = heightToNormalTexture(height, 1.2);
+    bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+    bump.repeat.set(1.5, 1.5);
+    const fabric = new THREE.MeshPhysicalMaterial({
+        map: ribs((g) => stripes(g, '#AD9873', 'rgba(70,52,28,0.2)', 'rgba(240,222,185,0.14)')),
+        normalMap: bump,
+        normalScale: new THREE.Vector2(0.6, 0.6),
+        roughness: 1,
+        sheen: 0.18,
+        sheenColor: new THREE.Color('#C9B48C'),
     });
+    softBox(group, 3.1, 0.32, 1.25, 0.08, fabric, 0, 0.18, 0);
+    softBox(group, 2.9, 0.62, 0.28, 0.12, fabric, 0, 0.6, -0.5);
+    for (const side of [-1, 1]) {
+        softBox(group, 0.36, 0.5, 1.15, 0.17, fabric, side * 1.37, 0.6, -0.04);
+        softBox(group, 1.53, 0.25, 0.95, 0.11, fabric, side * 0.775, 0.45, 0.22);
+        const back = softBox(group, 1.18, 0.72, 0.34, 0.16, fabric, side * 0.6, 0.93, -0.28);
+        back.rotation.x = -0.14;
+    }
 
-    // 行灯小纸灯
-    const lamp = new THREE.Group();
-    const lampBase = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.035, 0.25), darkWood);
-    lampBase.position.y = 0.018;
-    lamp.add(lampBase);
+    // 按实际尺寸重排 UV，让各个部件的条纹一样密
+    for (const mesh of group.children) {
+        const { position: p, normal: n, uv } = mesh.geometry.attributes;
+        for (let i = 0; i < p.count; i++) {
+            const side = Math.abs(n.getX(i)) > 0.7;
+            uv.setXY(i, side ? p.getZ(i) : p.getX(i), p.getY(i) + p.getZ(i));
+        }
+    }
 
-    const lampPaper = new THREE.Mesh(
-        new THREE.BoxGeometry(0.2, 0.3, 0.2),
-        new THREE.MeshStandardMaterial({
-            color: '#FFF3D2',
-            emissive: new THREE.Color('#FFB95C'),
-            emissiveIntensity: 0.28,
-            roughness: 0.9,
-            transparent: true,
-            opacity: 0.94,
-        })
-    );
-    lampPaper.position.y = 0.2;
-    lamp.add(lampPaper);
+    const pillowTex = paint(512, 320, (g, w, h) => {
+        g.fillStyle = '#EFE8D8';
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = '#D6D0C4';
+        g.fillRect(0, 132, w, 56);
+        g.strokeStyle = '#E3BD55';
+        g.lineWidth = 30;
+        for (let x = 62; x < w; x += 128) {
+            for (const y of [68, 252]) {
+                g.beginPath();
+                g.arc(x, y, 32, 0, Math.PI * 2);
+                g.stroke();
+            }
+        }
+    });
+    const pillow = softBox(group, 0.82, 0.5, 0.22, 0.1,
+        new THREE.MeshStandardMaterial({ map: pillowTex, roughness: 1 }), -1.08, 0.86, 0.02);
+    pillow.rotation.set(-0.25, 0.3, -0.5);
 
-    const lampGlow = new THREE.PointLight('#FFC574', 0.28, 2.1, 2);
-    lampGlow.position.set(0, 0.36, 0);
-    lamp.add(lampGlow);
+    const plaid = paint(512, 512, (g) => {
+        g.fillStyle = '#F4EFE6';
+        g.fillRect(0, 0, 512, 512);
+        for (let p = 0; p < 512; p += 128) {
+            for (const [off, width, color] of [[10, 34, 'rgba(170,55,62,0.55)'], [58, 14, 'rgba(48,92,62,0.7)'], [86, 6, 'rgba(170,55,62,0.7)']]) {
+                g.fillStyle = color;
+                g.fillRect(p + off, 0, width, 512);
+                g.fillRect(0, p + off, 512, width);
+            }
+        }
+    });
+    // 毯子：从靠背搭到坐垫，再垂到地面，叠加褶皱
+    const path = new THREE.CatmullRomCurve3([
+        [0.25, 1.3, -0.2], [0.05, 0.9, -0.03], [-0.12, 0.66, 0.2], [-0.2, 0.65, 0.55],
+        [-0.28, 0.56, 0.75], [-0.36, 0.25, 0.8], [-0.42, 0.04, 0.98],
+    ].map((v) => new THREE.Vector3(...v)));
+    const geometry = new THREE.PlaneGeometry(1, 1, 60, 90);
+    const pos = geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+        const u = pos.getX(i), v = 0.5 - pos.getY(i);
+        const c = path.getPoint(Math.min(1, Math.max(0, v)));
+        const width = 0.45 + 0.6 * Math.sin(Math.PI * (0.15 + 0.7 * v));
+        const fold = Math.sin(u * 22 + v * 7) * 0.035 + Math.sin(u * 9 - v * 19) * 0.03;
+        pos.setXYZ(i, c.x + u * width, c.y + Math.abs(fold) + 0.02, c.z + fold * 0.8 + 0.02);
+    }
+    geometry.computeVertexNormals();
+    const blanket = new THREE.Mesh(geometry,
+        new THREE.MeshStandardMaterial({ map: plaid, roughness: 1, side: THREE.DoubleSide }));
+    blanket.castShadow = true;
+    blanket.receiveShadow = true;
+    group.add(blanket);
 
-    lamp.position.set(0.42, 0.385, 0.0);
-    group.add(lamp);
+    addSoftShadow(group, 3.4, 1.6, 0.3, 0.012);
+    return group;
+}
 
+/* 煤油暖炉 */
+function createKeroseneHeater() {
+    const group = new THREE.Group();
+    group.name = 'KeroseneHeater';
+    const enamel = new THREE.MeshPhysicalMaterial({ color: '#D9D6CB', roughness: 0.38, clearcoat: 0.5 });
+    const dark = new THREE.MeshStandardMaterial({ color: '#4A4B4D', roughness: 0.45, metalness: 0.4 });
+    const chrome = new THREE.MeshStandardMaterial({ color: '#D8DADC', roughness: 0.25, metalness: 0.8 });
+    const slot = new THREE.MeshStandardMaterial({ color: '#2B2A28', roughness: 0.8 });
+    const add = (geometry, material, x = 0, y = 0, z = 0) => {
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+        return mesh;
+    };
+    const lathe = (points, material) =>
+        add(new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 72), material);
+
+    lathe([[0, 0], [0.54, 0], [0.57, 0.03], [0.55, 0.07], [0.49, 0.05], [0, 0.05]], dark);
+    lathe([[0, 0.08], [0.46, 0.08], [0.49, 0.12], [0.49, 0.28], [0.45, 0.33], [0.32, 0.36], [0, 0.36]], enamel);
+    add(new THREE.CylinderGeometry(0.31, 0.31, 0.2, 64), enamel, 0, 0.45, 0);
+    add(new THREE.CylinderGeometry(0.3, 0.3, 0.72, 64), enamel, 0, 0.9, 0);
+    lathe([[0, 1.25], [0.31, 1.25], [0.32, 1.29], [0.28, 1.325], [0, 1.33]], dark);
+
+    // 一圈圈散热长孔
+    const slots = (count, radius, y, height) => {
+        for (let i = 0; i < count; i++) {
+            const a = (i / count) * Math.PI * 2;
+            const m = add(new THREE.BoxGeometry(0.016, height, 0.008), slot,
+                Math.sin(a) * radius, y, Math.cos(a) * radius);
+            m.rotation.y = a;
+        }
+    };
+    slots(48, 0.301, 1.16, 0.12);
+    slots(48, 0.301, 0.6, 0.06);
+    slots(44, 0.311, 0.45, 0.11);
+
+    // 镀铬防护网
+    for (let i = 0; i < 36; i++) {
+        const a = (i / 36) * Math.PI * 2;
+        add(new THREE.CylinderGeometry(0.006, 0.006, 0.7, 6), chrome,
+            Math.sin(a) * 0.37, 0.91, Math.cos(a) * 0.37);
+    }
+    for (const y of [0.56, 0.62, 1.2, 1.26]) {
+        add(new THREE.TorusGeometry(0.37, 0.007, 8, 72), chrome, 0, y, 0).rotation.x = Math.PI / 2;
+    }
+    for (const side of [-1, 1]) {
+        const curve = new THREE.CatmullRomCurve3([
+            [0.37, 1.2, 0], [0.45, 1.18, 0], [0.43, 1.02, 0], [0.37, 0.92, 0],
+        ].map(([x, y, z]) => new THREE.Vector3(x * side, y, z)));
+        add(new THREE.TubeGeometry(curve, 24, 0.011, 8), chrome);
+    }
+
+    // 观火窗、前面板、旋钮、拨杆、油表
+    add(new RoundedBoxGeometry(0.22, 0.17, 0.03, 3, 0.012), chrome, 0, 0.87, 0.3);
+    add(new THREE.BoxGeometry(0.16, 0.11, 0.01), new THREE.MeshStandardMaterial({
+        color: '#3A1D0E', emissive: new THREE.Color('#FF7A24'), emissiveIntensity: 0.9, roughness: 0.2,
+    }), 0, 0.87, 0.317);
+    add(new RoundedBoxGeometry(0.26, 0.17, 0.03, 3, 0.012), enamel, 0, 0.63, 0.31);
+    add(new THREE.BoxGeometry(0.19, 0.035, 0.005), slot, -0.01, 0.58, 0.327);
+    add(new THREE.SphereGeometry(0.02, 16, 12), slot, 0.09, 0.595, 0.33);
+    add(new RoundedBoxGeometry(0.34, 0.18, 0.03, 3, 0.012), enamel, 0, 0.445, 0.315);
+    add(new THREE.CylinderGeometry(0.075, 0.08, 0.08, 40), enamel, 0.03, 0.43, 0.36).rotation.x = Math.PI / 2;
+    add(new THREE.BoxGeometry(0.035, 0.05, 0.05), dark, -0.11, 0.39, 0.345);
+    for (const x of [-0.31, 0.31]) {
+        add(new THREE.CylinderGeometry(0.055, 0.058, 0.035, 32), chrome, x, 0.355, 0.27);
+    }
+
+    const glow = new THREE.PointLight('#FF9A45', 0.5, 2.4, 2);
+    glow.position.set(0, 0.87, 0.5);
+    group.add(glow);
+    addSoftShadow(group, 1.4, 1.4, 0.3, 0.012);
     return group;
 }
 
@@ -1569,9 +1649,7 @@ export function createKyotoRoom() {
 
     /* 1. 程序化 PBR 纹理集 */
     const floorMaps = createWoodFloorMaps();
-    const tatamiMaps = createTatamiMaps();
     const rugMaps = createGreenRugMaps();
-    const breadMaps = createBreadMaps();
 
     /* 2. Photo-matched timber flooring across the full scene */
     const floorMat = new THREE.MeshStandardMaterial({
@@ -1621,40 +1699,52 @@ export function createKyotoRoom() {
     floor.receiveShadow = true;
     room.add(floor);
 
-    /* 5. 榻榻米：左后 */
-    const tatami = createTatami(tatamiMaps, 2.45, 1.75);
-    tatami.position.set(-1.95, 0.005, -1.0);
-    room.add(tatami);
-
     /* 6. 绿色长毛圆毯：中右前 */
     const rug = createGreenRug(rugMaps, 1.72);
     rug.position.set(0.72, 0.002, 0.36);
     room.add(rug);
 
     /* 7. 面包靠垫：右后靠墙 */
-    const bread = createBreadCushion(breadMaps);
-    bread.position.set(2.42, 0.015, -1.52);
-    bread.rotation.y = -0.34;
-    bread.scale.setScalar(1.16);
+    const bread = createBreadCushion();
+    bread.position.set(-1.9, 0.01, -0.1);
+    bread.rotation.y = Math.PI; // 坐面朝向桌子并伸到桌下
+    bread.scale.setScalar(0.95);
     room.add(bread);
 
     /* 8. 绒布猫爬架：左前，拱形猫洞 + 绿色绒面平台 */
     const catTree = createCatTree();
-    catTree.position.set(-3.0, 0.01, -2.38);
+    catTree.position.set(-4.0, 0.01, -2.3);
     catTree.rotation.y = -0.12;
     catTree.scale.setScalar(0.92);
     room.add(catTree);
 
-    /* 9. 茶桌 + 暖灯：榻榻米上 */
-    const tea = createTeaCorner(floorMaps);
-    tea.position.set(-1.98, 0.095, -0.98);
-    tea.scale.setScalar(0.88);
+    /* 9. 暖桌：面包靠垫后方 */
+    const tea = createTeaCorner();
+    tea.position.set(-2.1, 0.003, -1.0);
+    tea.scale.setScalar(0.85);
     room.add(tea);
 
+    /* 10. 沙发和杂志小边桌：右后 */
+    const sofa = createSofa();
+    sofa.position.set(2.35, 0.005, -2.35);
+    room.add(sofa);
+    const sideTable = createMagazineTable();
+    sideTable.position.set(4.5, 0.005, -2.0);
+    sideTable.rotation.y = -0.2;
+    room.add(sideTable);
+
+    /* 11. 煤油暖炉：沙发右前方 */
+    const heater = createKeroseneHeater();
+    heater.position.set(3.7, 0.005, -0.6);
+    heater.rotation.y = -0.3;
+    room.add(heater);
+
     room.userData = {
+        heater,
+        sofa,
+        sideTable,
         floor,
         floorBase,
-        tatami,
         rug,
         bread,
         catTree,

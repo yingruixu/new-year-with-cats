@@ -24,8 +24,8 @@ export class LanternGateChapter extends BaseChapter {
       { key: 'xiaodeng', x: -0.10, z: 1.20, y: 0.075, rotY: 0.06, scale: 0.62 },
       { key: 'nuannuan', x: 1.84, z: -0.82, y: 0.025, rotY: -0.28, scale: 0.56 },
       { key: 'yeye', x: 1.28, z: 0.46, y: 0.075, rotY: -0.2, scale: 0.66 },
-      { key: 'tuantuan', x: -1.68, z: -0.46, y: 0.115, rotY: 0.24, scale: 0.54 },
-      { key: 'huahua', x: -0.92, z: 0.28, y: 0.075, rotY: -0.12, scale: 0.58 },
+      { key: 'tuantuan', x: 0.45, z: -0.7, y: 0.075, rotY: 0.24, scale: 0.54 },
+      { key: 'huahua', x: -0.25, z: 0.2, y: 0.075, rotY: -0.12, scale: 0.58 },
     ];
 
     CAT_ORDER.forEach((key, i) => {
