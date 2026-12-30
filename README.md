@@ -39,4 +39,10 @@ The Kyoto room now supports scanned 2K PBR maps for the wooden floor and green r
 .\scripts\download-pbr-materials.ps1
 ```
 
-The photo-derived floor texture is included in `assets/materials/wood-floor-reference.svg`. Only the optional green-rug PBR maps need to be downloaded; see [assets/materials/README.md](assets/materials/README.md) for instructions.
+The photo-derived floor texture is included in `assets/materials/wood-floor-reference.svg`. See [assets/materials/README.md](assets/materials/README.md) for all optional PBR map installers.
+
+The cat tree has been rebuilt from front, side and rear references. Its upholstered surfaces support scanned Curly Teddy Natural PBR maps and GPU shell-fur layers. Install those maps on Windows with:
+
+```powershell
+.\scripts\download-curly-teddy-materials.ps1
+```
