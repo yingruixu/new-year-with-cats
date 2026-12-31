@@ -1948,7 +1948,7 @@ export function createKyotoRoom() {
 
     /* 7. 面包靠垫：右后靠墙 */
     const bread = createBreadCushion();
-    bread.position.set(-1.9, 0.01, -0.23);
+    bread.position.set(-1.9, 0.01, 0.27);
     bread.rotation.y = Math.PI; // 坐面朝向桌子并伸到桌下
     bread.scale.setScalar(0.72);
     room.add(bread);
@@ -1962,7 +1962,7 @@ export function createKyotoRoom() {
 
     /* 9. 暖桌：面包靠垫后方 */
     const tea = createTeaCorner();
-    tea.position.set(-2.1, 0.003, -1.0);
+    tea.position.set(-2.1, 0.003, -0.5);
     tea.scale.setScalar(0.85);
     room.add(tea);
 

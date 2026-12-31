@@ -25,7 +25,7 @@
 
   <!-- 你的夜景背景 -->
   <div id="bg-wrap">
-    <img id="bg-img" src="./assets/backgrounds/scene.png" alt="童话夜景">
+    <img id="bg-img" src="./assets/backgrounds/scene.jpg" alt="童话夜景">
   </div>
   <div id="bg-glow" aria-hidden="true"></div>
   <div id="vignette" aria-hidden="true"></div>
@@ -36,6 +36,7 @@
 
   <!-- 顶部 -->
   <header id="hud-top" class="hud">
+    <button id="achievementBadge" type="button" aria-label="查看成就" title="查看成就" hidden>🏆</button>
     <button id="musicToggle" type="button" aria-pressed="false" aria-label="播放或暂停背景音乐" title="播放或暂停背景音乐"></button>
   </header>
 
@@ -68,12 +69,31 @@
     </div>
   </div>
 
+  <!-- 成就弹窗 -->
+  <div id="achievement" role="dialog" aria-modal="true" aria-labelledby="achievementText">
+    <div class="achievement-card">
+      <button class="wish-close" id="achievementClose" type="button" aria-label="关闭">×</button>
+      <div class="achievement-head">
+        <div class="achievement-ribbon">🐾 喵呜～ 🐾</div>
+        <h3 id="achievementTitle"></h3>
+        <p id="achievementText"></p>
+      </div>
+      <div class="twinkles" aria-hidden="true"><i>♡</i><i>✦</i><i>✿</i><i>♡</i></div>
+      <div class="red-packet">
+        <span>🎀 支付宝口令红包 🎀</span>
+        <strong id="achievementCode"></strong>
+        <button id="achievementCopy" type="button">复制口令</button>
+        <small>复制后打开支付宝，搜索「口令红包」粘贴领取</small>
+      </div>
+    </div>
+  </div>
+
   <!-- 开场 -->
   <div id="gate">
     <div class="gate-card" id="gateCard">
       <div class="gate-star">✦ 🐾 ✦</div>
       <h1>五只喵的<br>新年立体贺卡</h1>
-      <p>不要温和地走进良夜。<br>翻开这张贺卡，让小灯擦亮第一根火柴。</p>
+      <p>不要温和地走进良夜。<br>翻开这张贺卡，让三小只擦亮第一根火柴。</p>
       <span class="gate-tip">打开贺卡 · 点亮夜色</span>
     </div>
   </div>

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { BaseChapter } from './base.js';
-import { makeCat, CAT_ORDER } from '../characters.js';
+import { makeCat, CAT_ORDER, CAT_SPECS } from '../characters.js';
+import { makePhotoFrame } from '../photoFrame.js';
+import { createTvCabinet } from '../tvCabinet.js';
 import { CATS } from '../../data/chapters.js';
 import { createKyotoRoom, updateKyotoRoom } from '../kyotoRoom.js';
 import { createMatchReveal } from '../matchReveal.js';
@@ -34,24 +36,51 @@ export class LanternGateChapter extends BaseChapter {
     this.group.add(room);
     this.room = room;
 
+    // 照片里的收纳柜和大电视：靠后墙，贴着猫爬架
+    const tvStand = createTvCabinet();
+    tvStand.position.set(-1.18, 0.005, -2.85);
+    room.add(tvStand);
+    room.userData.tvStand = tvStand;
+
     // 顺序与 CAT_ORDER 一致
     const layout = [
       { key: 'heitang', x: -4.0, z: -2.25, y: 2.63, rotY: 0.15, scale: 0.54 },  // 猫爬架顶上
       { key: 'bobo', x: 3.15, z: 1.1, y: 0.17, rotY: -0.2, scale: 0.8 },        // 圆形猫窝里
       { key: 'buding', x: 3.12, z: -2.05, y: 0.56, rotY: -0.2, scale: 0.66 },   // 沙发右侧坐垫
-      { key: 'xiaodeng', x: -0.1, z: 1.25, y: 0.075, rotY: 0.06, scale: 0.62 },
+      { key: 'sanxiaozhi', x: 4.5, z: -2.05, y: 1.06, rotY: -0.3, scale: 1 },   // 右边小桌子上的相框
       { key: 'xianbei', x: -0.25, z: 0.2, y: 0.075, rotY: -0.12, scale: 0.58 },
     ];
 
     CAT_ORDER.forEach((key, i) => {
       const catData = CATS.find((c) => c.key === key) || CATS[i];
+      const spec = CAT_SPECS[key];
       // shadow: false 关掉之前的矩形假阴影
-      const cat = makeCat({ key, shadow: false });
+      const cat = spec.frameWidth ? makePhotoFrame(spec) : makeCat({ key, shadow: false });
       const pos = layout[i];
 
       cat.position.set(pos.x, pos.y, pos.z);
       cat.rotation.y = pos.rotY;
       cat.scale.setScalar(pos.scale);
+
+      // 相框摆着一动不动：不蹦跳、不呼吸、悬停也不放大，点一下看祝福、再点收起
+      if (spec.frameWidth) {
+        const interaction = {
+          id: 'photo',
+          visualRoot: cat,
+          hoverScale: 1,
+          onDown: () => {
+            const card = document.getElementById('wish-modal');
+            const close = card.classList.contains('open') && card.dataset.cat === catData.key;
+            this.ctx.openTask({ cat: catData, close });
+          },
+        };
+        cat.traverse((mesh) => {
+          if (mesh.isMesh && !mesh.userData.softShadow) mesh.userData.interaction = interaction;
+        });
+        room.add(cat);
+        return;
+      }
+
       cat.userData.baseY = pos.y;
       cat.userData.baseRotZ = 0;
 

@@ -410,6 +410,188 @@ body.lit #bg-img {
   transform: translateX(-50%) translateY(0);
 }
 
+/* 成就弹窗 */
+#achievement {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  padding: 16px;
+  overflow-y: auto;
+  background: rgba(4, 9, 22, .66);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  visibility: hidden;
+  transition: .35s ease;
+}
+
+#achievement.open {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* 竖版贺卡：插画铺满，文字放在上下留白处；字号用 cqw 跟着卡片缩放 */
+.achievement-card {
+  position: relative;
+  flex: none;
+  width: min(420px, 100%, max(300px, calc((100dvh - 32px) * .5626)));
+  aspect-ratio: 768 / 1365;
+  margin: auto;
+  container-type: inline-size;
+  border: 6px solid #fff;
+  border-radius: 30px;
+  background: #f6f1e4 url("../assets/achievement.jpg") center / cover;
+  color: #8a5a66;
+  font-family: "Yuanti SC", "YouYuan", "幼圆", "LXGW WenKai", "Kaiti SC", serif;
+  text-align: center;
+  line-height: 1.4;
+  box-shadow: 0 0 0 3px #ffb7c9, 0 18px 48px rgba(0, 0, 0, .55), 0 0 46px rgba(255, 183, 201, .65);
+  transform: scale(.6) rotate(-6deg);
+  transition: transform .55s cubic-bezier(.3, 1.7, .5, 1);
+}
+
+#achievement.open .achievement-card {
+  transform: none;
+}
+
+#achievementClose {
+  top: -10px;
+  right: -10px;
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: #ff9db6;
+  color: #fff;
+  line-height: 1;
+}
+
+.achievement-head {
+  position: absolute;
+  top: 4%;
+  left: 6%;
+  right: 6%;
+}
+
+.achievement-ribbon {
+  display: inline-block;
+  padding: .6cqw 4cqw;
+  border-radius: 999px;
+  background: #ffc4d3;
+  color: #fff;
+  font-size: 3.8cqw;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(180, 83, 110, .5);
+}
+
+.achievement-head h3,
+.achievement-head p {
+  margin: 1.4cqw 0 0;
+  color: #e4688a;
+  font-size: 6.8cqw;
+  font-weight: 700;
+  text-shadow: 0 0 4px #fff, 2px 2px 0 #fff;
+}
+
+.achievement-head h3:empty {
+  display: none;
+}
+
+.achievement-head p {
+  animation: achievement-bob 1.8s ease-in-out infinite;
+}
+
+.twinkles i {
+  position: absolute;
+  color: #ff9db6;
+  font-size: 7cqw;
+  font-style: normal;
+  animation: achievement-twinkle 2s ease-in-out infinite;
+}
+
+.twinkles i:nth-child(1) { left: 9%; top: 19%; }
+.twinkles i:nth-child(2) { right: 10%; top: 17%; color: #f3c653; animation-delay: -.5s; }
+.twinkles i:nth-child(3) { left: 8%; top: 38%; color: #b79ce0; animation-delay: -1s; }
+.twinkles i:nth-child(4) { right: 8%; top: 35%; animation-delay: -1.5s; }
+
+.red-packet {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: 2%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .8cqw;
+  padding: 2cqw 3cqw;
+  border: 2px dashed #f59ab2;
+  border-radius: 7cqw;
+  background: rgba(255, 234, 239, .94);
+  font-size: 3.6cqw;
+  box-shadow: 0 0 0 4px rgba(255, 234, 239, .94), 0 6px 16px rgba(180, 83, 110, .22);
+}
+
+.red-packet strong {
+  color: #e0527a;
+  font-size: 5.8cqw;
+  letter-spacing: .06em;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.red-packet button {
+  border: 2px solid #fff;
+  border-radius: 999px;
+  padding: 1.2cqw 7cqw;
+  background: linear-gradient(180deg, #ffadc1, #f47c9b);
+  color: #fff;
+  font-family: inherit;
+  font-size: 3.8cqw;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #d8607f;
+}
+
+.red-packet button:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #d8607f;
+}
+
+.red-packet small {
+  font-size: max(10px, 2.9cqw);
+  opacity: .85;
+}
+
+@keyframes achievement-bob {
+  50% { transform: translateY(-4px) rotate(-1.5deg); }
+}
+
+@keyframes achievement-twinkle {
+  50% { opacity: .35; transform: scale(.7) rotate(18deg); }
+}
+
+#achievementBadge {
+  margin-right: 10px;
+  border: 0;
+  background: none;
+  font-size: 32px;
+  cursor: pointer;
+  filter: drop-shadow(0 0 10px rgba(255, 190, 110, .7));
+}
+
+#achievementBadge[hidden] {
+  display: none;
+}
+
+.confetti {
+  position: fixed;
+  left: 50%;
+  top: 45%;
+  z-index: 61;
+  pointer-events: none;
+}
+
 /* 窄屏时底部控制条会占到角落，狐狸往上挪 */
 @media (max-width: 1100px) {
   #bg-fox {

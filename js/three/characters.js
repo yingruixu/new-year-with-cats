@@ -1483,15 +1483,16 @@ export function makeGuide(type, name) {
    五只猫配置
    ========================================================= */
 export const CAT_SPECS = {
-  xiaodeng: {
-    key: 'xiaodeng',
-    name: '小灯',
+  sanxiaozhi: {
+    key: 'sanxiaozhi',
+    name: '三小只',
     role: '我的喵 · 点火者',
-    imageUrl: './assets/cats/xiaodeng.png',
+    imageUrl: './assets/cats/sanxiaozhi.png',
     fur: '#F7ECD8', shade: '#D8C29E', light: '#FFFDF6',
     ear: '#E8B9AA', eye: '#E8C15A', eyeDark: '#2B2620',
     muzzle: '#FFF9EE', accent: '#F4B85A', prop: 'match',
     width: 1.20, height: 1.54,
+    frameWidth: 1.08, // 合照：装进相框摆在桌上，不做纸偶
   },
   heitang: {
     key: 'heitang',
@@ -1536,7 +1537,7 @@ export const CAT_SPECS = {
   },
 };
 
-export const CAT_ORDER = ['heitang', 'bobo', 'buding', 'xiaodeng', 'xianbei'];
+export const CAT_ORDER = ['heitang', 'bobo', 'buding', 'sanxiaozhi', 'xianbei'];
 
 /* =========================================================
    无图兜底：按猫特征画水彩纸偶
@@ -1745,7 +1746,7 @@ function drawCatVariant(ctx, spec) {
     ctx.restore();
   }
 
-  // 火柴（小灯）
+  // 火柴（三小只）
   if (spec.prop === 'match') {
     strokeFill(ctx, (c) => roundRectPath(c, 292, 382, 10, 58, 4), '#8B5E3C', { line: 4 });
     ctx.save();

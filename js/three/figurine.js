@@ -58,17 +58,39 @@ function flatShape(image, outline, scale) {
 }
 
 /* 在网格上解泊松方程得到鼓起的厚度：圆形轮廓会正好鼓成球 */
-function inflate(image, { outline, depth = 0.85 }, scale) {
-    const rows = ROWS, cols = Math.round(ROWS * image.width / image.height);
+function swell(list, inside, nx, footRow) {
+    const h = new Float32Array(inside.length);
+    for (let it = 0; it < 400; it++) {
+        for (const k of list) {
+            // 靠近底部不向下收口，摆件底面才是平稳的
+            const below = !inside[k + nx] && k / nx > footRow ? h[k] : h[k + nx];
+            h[k] += 1.9 * ((h[k - 1] + h[k + 1] + h[k - nx] + below + 4) / 4 - h[k]);
+        }
+    }
+    let z = h.map(Math.sqrt);
+    for (let pass = 0; pass < 2; pass++) {
+        const next = z.slice();
+        for (const k of list) next[k] = (z[k] * 4 + z[k - 1] + z[k + 1] + z[k - nx] + z[k + nx]) / 8;
+        z = next;
+    }
+    return z;
+}
+
+/* bumps: [{ outline, depth }] 只在正面再鼓一层（爪子、脑袋） */
+function inflate(image, { outline, depth = 0.85, rows = ROWS, bumps = [] }, scale) {
+    const cols = Math.round(rows * image.width / image.height);
     const nx = cols + 2, ny = rows + 2, count = nx * ny;  // 四周留一圈空白
     const canvas = document.createElement('canvas');
     canvas.width = nx;
     canvas.height = ny;
     const g = canvas.getContext('2d', { willReadFrequently: true });
-    if (outline) {
+    const fill = (points) => {
         g.beginPath();
-        for (const [x, y] of outline) g.lineTo(x * cols / image.width + 1, y * rows / image.height + 1);
+        for (const [x, y] of points) g.lineTo(x * cols / image.width + 1, y * rows / image.height + 1);
         g.fill();
+    };
+    if (outline) {
+        fill(outline);
         g.globalCompositeOperation = 'source-in';
     }
     g.drawImage(image, 1, 1, cols, rows);
@@ -84,20 +106,19 @@ function inflate(image, { outline, depth = 0.85 }, scale) {
         }
     }
 
-    const h = new Float32Array(count);
     const footRow = Math.floor(list[list.length - 1] / nx) - rows * 0.08;
-    for (let it = 0; it < 400; it++) {
-        for (const k of list) {
-            // 靠近底部不向下收口，摆件底面才是平稳的
-            const below = !inside[k + nx] && k / nx > footRow ? h[k] : h[k + nx];
-            h[k] += 1.9 * ((h[k - 1] + h[k + 1] + h[k - nx] + below + 4) / 4 - h[k]);
-        }
-    }
-    let z = h.map(Math.sqrt);
-    for (let pass = 0; pass < 2; pass++) {
-        const next = z.slice();
-        for (const k of list) next[k] = (z[k] * 4 + z[k - 1] + z[k + 1] + z[k - nx] + z[k + nx]) / 8;
-        z = next;
+    const z = swell(list, inside, nx, footRow).map((v) => v * depth);
+    const face = z.slice();
+    g.globalCompositeOperation = 'source-over';
+    for (const bump of bumps) {
+        g.clearRect(0, 0, nx, ny);
+        fill(bump.outline);
+        const mask = g.getImageData(0, 0, nx, ny).data;
+        const covered = list.filter((k) => mask[k * 4 + 3] > 127);
+        const area = new Uint8Array(count);
+        for (const k of covered) area[k] = 1;
+        const lift = swell(covered, area, nx, Infinity);
+        for (const k of covered) face[k] += lift[k] * bump.depth;
     }
 
     const positions = [], uvs = [];
@@ -105,7 +126,7 @@ function inflate(image, { outline, depth = 0.85 }, scale) {
     const cell = image.height / rows * scale;
     const add = (x, y, zz) => {
         const u = (x - 0.5) / cols, v = (y - 0.5) / rows;
-        positions.push((u - 0.5) * image.width * scale, (1 - v) * image.height * scale, zz * cell * depth);
+        positions.push((u - 0.5) * image.width * scale, (1 - v) * image.height * scale, zz * cell);
         uvs.push(u, 1 - v);
         return positions.length / 3 - 1;
     };
@@ -128,7 +149,7 @@ function inflate(image, { outline, depth = 0.85 }, scale) {
             y += dy / n;
         }
         used[k] = 1;
-        frontId[k] = add(x, y, z[k]);
+        frontId[k] = add(x, y, face[k]);
         backId[k] = inside[k] ? add(x, y, -z[k]) : frontId[k];
     }
 

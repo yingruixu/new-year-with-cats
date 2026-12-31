@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildDecor, solidBounds } from './decorModels.js';
+import { buildDecor, solidBounds, DECOR } from './decorModels.js';
 import { createDecorTray } from './decorTray.js';
 import { createStickers } from '../stickers.js';
 
@@ -14,8 +14,16 @@ const SPOTS = [
   [-1.6, 1.5], [1.4, 1.6], [0.8, 2.5], [-1.1, 2.6], [1.9, 2.7],
   [-2.4, 2.6], [3.6, 2.7], [-3.8, 2.6], [-4.4, 0], [4.5, 0], [0.1, 2.9],
 ];
-const STACKABLE = new Set(['table', 'stump', 'toast', 'blanket', 'scratcher']); // 上面还能再摆东西
-const FURNITURE = ['rug', 'bread', 'catTree', 'tea', 'sofa', 'sideTable', 'heater', 'stump', 'scratcher'];
+const STACKABLE = new Set(['table', 'stump', 'toast', 'blanket', 'scratcher', 'blackChair', 'creamChair', 'acornMat', 'ballCatMat', 'catPost', 'greyBench', 'cubeShelf']); // 上面还能再摆东西
+const FURNITURE = ['rug', 'bread', 'catTree', 'tea', 'sofa', 'sideTable', 'tvStand', 'heater', 'stump', 'scratcher'];
+// 墙上的东西：后面没有墙，挂在地板后沿一个看不见的竖直面上
+const HANGABLE = new Set(DECOR.filter((entry) => entry.hang).map((entry) => entry.id));
+const BACK_Z = -3.15;
+const BACK = new THREE.Plane(new THREE.Vector3(0, 0, 1), -BACK_Z);
+const HANG_MIN = 0.15;
+const HANG_MAX = 3;
+// 轻点时挂的位置 [x, 中心高度]：左半边被电视和猫爬架挡着，都放在右边
+const HANG_SPOTS = [[2, 2.15], [4.1, 2.15], [0.9, 2.2], [3.1, 2.3]];
 const UP = new THREE.Vector3(0, 1, 0);
 const DOWN = new THREE.Vector3(0, -1, 0);
 const { clamp } = THREE.MathUtils;
@@ -27,7 +35,7 @@ function localBounds(root) {
   const box = new THREE.Box3();
   const part = new THREE.Box3();
   root.traverse((mesh) => {
-    if (!mesh.isMesh || mesh.userData.softShadow) return;
+    if (!mesh.isMesh || !mesh.visible || mesh.userData.softShadow) return;
     const source = mesh.isInstancedMesh ? mesh : mesh.geometry; // 实例化网格要算上每个实例
     if (!source.boundingBox) source.computeBoundingBox();
     part.copy(source.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld));
@@ -99,7 +107,7 @@ export function createDecorator(room, getCamera) {
     });
   }
 
-  function createItem(type, { x = 0, y = 0, z = 1.8, rot = 0, scale = 1 } = {}) {
+  function createItem(type, { x = 0, y = 0, z = 1.8, rot = 0, scale = 1, hung = false } = {}) {
     const body = buildDecor(type);
     if (!body) return null;
     const root = new THREE.Group();
@@ -113,14 +121,36 @@ export function createDecorator(room, getCamera) {
     const item = add({ id: `decor:${++serial}`, kind: 'decor', type, root, scale, pop: 1 });
     item.interaction = { id: item.id, visualRoot: body };
     tag(item);
+    if (hung && HANGABLE.has(type)) {
+      setHung(item, true);
+      root.rotation.y = rot;
+    }
+    // 立牌要等图片加载完才有网格：补上点击，选中圈也按实际大小重画
+    body.userData.ready?.then(() => { tag(item); if (selected === item) select(item); });
     return item;
+  }
+
+  /* 挂起来时收掉支架、墙板和影子，斜靠着的摆正；放回地上再装回去 */
+  function setHung(item, hung) {
+    if (!!item.hung === hung) return;
+    item.hung = hung;
+    item.root.traverse((part) => {
+      if (part === ring) return;
+      const { stand, softShadow, lean } = part.userData;
+      if (stand || softShadow) part.visible = !hung;
+      if (lean) part.rotation.x = hung ? 0 : lean;
+    });
+    if (hung) item.root.rotation.y = 0;
+    // 地图最大，往后靠一点，别挡住叠在上面的挂件
+    item.root.children[0].position.z = hung && item.type === 'worldMap' ? -0.1 : 0;
+    if (selected === item) select(item);
   }
 
   function addOriginal(kind, key, root) {
     const item = add({ id: `room:${key}`, kind, key, root });
     item.home = { position: footOf(item), rot: root.rotation.y };
     item.lift = kind === 'furniture' ? root.position.y - floorHeight(root.position.x, root.position.z) : 0;
-    if (kind === 'cat') return item; // 小猫沿用自己的点击交互
+    if (kind === 'cat' || root.userData.photo) return item; // 小猫和相框沿用自己的点击交互
     item.interaction = { id: item.id, visualRoot: root, hoverScale: kind === 'rug' ? 1 : undefined };
     tag(item);
     return item;
@@ -141,6 +171,9 @@ export function createDecorator(room, getCamera) {
     });
     room.children.filter((child) => child.userData.catKey)
       .forEach((cat) => addOriginal('cat', cat.userData.catKey, cat));
+    // 相框按桌上摆设算：能挪、能转、跟着桌子走
+    room.children.filter((child) => child.userData.photo)
+      .forEach((photo) => addOriginal('ware', photo.userData.photo, photo));
 
     // 原本就摆在家具上的（猫爬架顶的、沙发上的、桌上的），"原位"跟着那件家具走
     items.forEach((item) => {
@@ -206,7 +239,7 @@ export function createDecorator(room, getCamera) {
   /* ---------- 摞在上面的东西（跟着一起走） ---------- */
   function supportOf(item) {
     const foot = footOf(item);
-    if (item.kind === 'rug' || foot.y <= RUG_TOP + 0.01) return null; // 本来就在地上
+    if (item.hung || item.kind === 'rug' || foot.y <= RUG_TOP + 0.01) return null; // 挂着的或本来就在地上
     room.updateWorldMatrix(true, true);
     raycaster.set(room.localToWorld(foot.clone().setY(foot.y + 0.2)), DOWN);
     const hit = raycaster.intersectObjects(surfaces(new Set([item.root])), false)[0];
@@ -286,8 +319,9 @@ export function createDecorator(room, getCamera) {
     const size = box.getSize(new THREE.Vector3());
     item.top = box.max.y;
     item.root.add(ring);
-    ring.position.set(center.x, item.kind === 'rug' ? 0.11 : 0.04, center.z);
-    ring.scale.set(size.x * 0.56 + 0.06, size.z * 0.56 + 0.06, 1);
+    const ringY = item.hung ? box.min.y - 0.06 : item.kind === 'rug' ? 0.11 : 0.04;
+    ring.position.set(center.x, ringY, center.z);
+    ring.scale.set(size.x * 0.56 + 0.06, Math.max(size.z * 0.56 + 0.06, item.hung ? 0.3 : 0), 1);
   }
 
   function remove(item) {
@@ -376,7 +410,7 @@ export function createDecorator(room, getCamera) {
       const foot = footOf(item);
       const { x, y, z } = foot;
       const rot = item.root.rotation.y;
-      if (item.kind === 'decor') decor.push({ type: item.type, x, y, z, rot, scale: item.scale });
+      if (item.kind === 'decor') decor.push({ type: item.type, x, y, z, rot, scale: item.scale, hung: item.hung || undefined });
       else if (foot.distanceTo(item.home.position) > 0.001 || Math.abs(rot - item.home.rot) > 0.001) {
         moved[item.key] = { x, y, z, rot };
       }
@@ -400,11 +434,19 @@ export function createDecorator(room, getCamera) {
   function load() {
     const decor = read(DECOR_KEY);
     if (Array.isArray(decor)) decor.forEach((entry) => createItem(entry.type, entry));
-    Object.entries(read(ROOM_KEY) ?? {}).forEach(([key, pose]) => {
+    const moved = read(ROOM_KEY) ?? {};
+    Object.entries(moved).forEach(([key, pose]) => {
       const item = items.get(`room:${key}`);
       if (!item || ![pose?.x, pose?.y, pose?.z, pose?.rot].every(Number.isFinite)) return;
       setFoot(item, new THREE.Vector3(pose.x, pose.y, pose.z));
       item.root.rotation.y = pose.rot;
+    });
+    // 相框是后添的：旧存档里没有它时，跟着小桌子现在的位置走
+    items.forEach((item) => {
+      if (!item.root.userData.photo || !item.on || moved[item.key]) return;
+      const home = homeOf(item);
+      setFoot(item, home.position);
+      item.root.rotation.y = home.rot;
     });
   }
 
@@ -432,11 +474,26 @@ export function createDecorator(room, getCamera) {
     return normal;
   }
 
-  /* 指针指着哪个台面（给摆件和小猫用） */
-  function surfacePoint(clientX, clientY, skip) {
+  /* 指针射线打在后面挂面上的点；指着地板时返回 null */
+  function wallPoint() {
+    const ray = raycaster.ray.clone().applyMatrix4(room.matrixWorld.clone().invert());
+    const point = ray.intersectPlane(BACK, new THREE.Vector3());
+    if (!point || point.y < HANG_MIN) return null;
+    point.x = clamp(point.x, -LIMIT_X, LIMIT_X);
+    point.y = Math.min(point.y, HANG_MAX);
+    point.hung = true;
+    return point;
+  }
+
+  /* 指针指着哪个台面（给摆件和小猫用）；hang 的东西指着后面半空就挂上去 */
+  function surfacePoint(clientX, clientY, skip, hang = false) {
     aim(clientX, clientY);
     const list = surfaces(skip);
     const hit = raycaster.intersectObjects(list, false)[0];
+    if (hang && !(hit && !isGround(hit.object) && normalOf(hit).y > 0.6)) {
+      const wall = wallPoint();
+      if (wall) return wall;
+    }
 
     let local = null;
     let ground = true;
@@ -523,7 +580,9 @@ export function createDecorator(room, getCamera) {
         next.y = item.kind === 'rug' ? drag.foot.y : groundY(item, next.x, next.z);
       }
     } else {
-      next = surfacePoint(x + drag.offsetX, y + drag.offsetY, new Set([item, ...riders].map((it) => it.root)));
+      const skip = new Set([item, ...riders].map((it) => it.root));
+      next = surfacePoint(x + drag.offsetX, y + drag.offsetY, skip, HANGABLE.has(item.type));
+      if (next) setHung(item, !!next.hung);
     }
     if (next) moveTo(item, next, riders);
   }
@@ -546,6 +605,12 @@ export function createDecorator(room, getCamera) {
     return undefined;
   }
 
+  function inView(x, y, z) {
+    const v = room.localToWorld(new THREE.Vector3(x, y, z)).project(getCamera());
+    return Math.abs(v.x) < 0.85 && Math.abs(v.y) < 0.85
+      && !tray.contains(((v.x + 1) / 2) * window.innerWidth, ((1 - v.y) / 2) * window.innerHeight);
+  }
+
   /* ---------- 轻点放置：挑画面里离小猫、家具和其他摆件最远的空位 ---------- */
   function freeSpot() {
     room.updateWorldMatrix(true, true);
@@ -556,12 +621,7 @@ export function createDecorator(room, getCamera) {
       .map((item) => solidBounds(item.root).applyMatrix4(toRoom));
     const blocked = (x, z) => boxes.some(({ min, max }) => x > min.x - 0.3 && x < max.x + 0.3 && z > min.z - 0.3 && z < max.z + 0.3);
     const gap = ([x, z]) => (blocked(x, z) ? 0 : Math.min(9, ...points.map((p) => Math.hypot(p.x - x, p.z - z))));
-    const inView = ([x, z]) => {
-      const v = room.localToWorld(new THREE.Vector3(x, 0.3, z)).project(getCamera());
-      return Math.abs(v.x) < 0.85 && Math.abs(v.y) < 0.85
-        && !tray.contains(((v.x + 1) / 2) * window.innerWidth, ((1 - v.y) / 2) * window.innerHeight);
-    };
-    const spots = SPOTS.filter(inView);
+    const spots = SPOTS.filter(([x, z]) => inView(x, 0.3, z));
     const best = (spots.length ? spots : SPOTS).reduce((a, b) => (gap(b) > gap(a) ? b : a));
     // 稍微错开一点；空位都占满时散得更开，免得和旧的完全重叠
     const spread = gap(best) < 0.6 ? 1.2 : 0.3;
@@ -582,8 +642,21 @@ export function createDecorator(room, getCamera) {
     return item;
   }
 
+  /* 轻点墙上的东西：挂到后面离其他挂件最远的位置 */
+  function hangUp(type) {
+    const others = [...items.values()].filter((item) => item.hung).map((item) => item.root.position.x);
+    const gap = ([x]) => Math.min(99, ...others.map((other) => Math.abs(other - x)));
+    const spots = HANG_SPOTS.filter(([x, y]) => inView(x, y, BACK_Z));
+    const [x, middle] = (spots.length ? spots : HANG_SPOTS).reduce((a, b) => (gap(b) > gap(a) ? b : a));
+    const item = place(type, { x, z: BACK_Z, hung: true });
+    if (!item) return null;
+    const box = localBounds(item.root);
+    item.root.position.y = Math.max(HANG_MIN, middle - (box.min.y + box.max.y) / 2);
+    return item;
+  }
+
   function placeInFront(type) {
-    return place(type, freeSpot());
+    return HANGABLE.has(type) ? hangUp(type) : place(type, freeSpot());
   }
 
   function grabFromTray(type, event) {
@@ -607,9 +680,10 @@ export function createDecorator(room, getCamera) {
         if (item) item.root.visible = false;
         return;
       }
-      const point = surfacePoint(e.clientX, e.clientY, item && new Set([item.root]));
+      const point = surfacePoint(e.clientX, e.clientY, item && new Set([item.root]), HANGABLE.has(type));
       if (!point) return;
       item ??= place(type, point);
+      setHung(item, !!point.hung);
       item.root.visible = true;
       item.root.position.copy(point);
     };

@@ -9,7 +9,7 @@ A three-scene single-page greeting website with cinematic storybook lighting, la
 
 ## Add your cat illustrations
 Place transparent PNG or WebP images in `assets/cats/` using these exact names:
-- `xiaodeng.png`
+- `sanxiaozhi.png`
 - `nuannuan.png`
 - `yeye.png`
 - `tuantuan.png`

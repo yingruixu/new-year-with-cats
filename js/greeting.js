@@ -2,7 +2,7 @@
   "use strict";
 
   const cats = [
-    { file: "assets/cats/xiaodeng.png", label: "小灯" },
+    { file: "assets/cats/sanxiaozhi.png", label: "三小只" },
     { file: "assets/cats/nuannuan.png", label: "暖暖" },
     { file: "assets/cats/yeye.png", label: "夜夜" },
     { file: "assets/cats/tuantuan.png", label: "团团" },

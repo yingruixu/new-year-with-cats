@@ -1,9 +1,10 @@
 import { BookScene } from './three/BookScene.js';
 import { CHAPTERS } from './data/chapters.js';
+import { createAchievement } from './achievement.js';
 import './fox.js';
 
 const bgImg = document.getElementById('bg-img');
-const bgFallbacks = ['./assets/backgrounds/scene.png', './assets/backgrounds/storybook-sky.svg', './assets/backgrounds/scene-01-meadow.svg'];
+const bgFallbacks = ['./assets/backgrounds/scene.jpg', './assets/backgrounds/storybook-sky.svg', './assets/backgrounds/scene-01-meadow.svg'];
 let bgIdx = 0;
 bgImg?.addEventListener('load', () => {
   bgImg.style.display = 'block';
@@ -36,6 +37,12 @@ const wishText = document.getElementById('wishText');
 const wishClose = document.getElementById('wishClose');
 
 let speechTimer, toastTimer, scene;
+const achievement = createAchievement();
+
+function closeWish() {
+  wishModal.classList.remove('open');
+  achievement.wishClosed();
+}
 
 function showToast(msg) {
   toast.textContent = msg;
@@ -98,13 +105,14 @@ scene = new BookScene(document.getElementById('scene-canvas'), {
     // close 不带 cat 时无条件收起；带 cat 时只收起这只猫的卡片
     if (payload?.close) {
       if (!payload.cat || payload.cat.key === wishModal.dataset.cat) {
-        wishModal.classList.remove('open');
+        closeWish();
         speech.classList.remove('show');
       }
       return;
     }
     if (!payload?.cat) return;
     wishModal.dataset.cat = payload.cat.key;
+    achievement.collect(payload.cat.key);
     wishKicker.textContent = payload.cat.role || 'FOUR LITTLE WISHES';
     wishTitle.textContent = payload.cat.wishTitle || `${payload.cat.name}的祝福`;
     wishText.textContent = payload.cat.wishText || payload.cat.short || '';
@@ -119,7 +127,7 @@ nextBtn.addEventListener('click', () => {
 });
 resetViewBtn.addEventListener('click', () => scene.resetView());
 
-wishClose.addEventListener('click', () => wishModal.classList.remove('open'));
+wishClose.addEventListener('click', closeWish);
 
 function openCard() {
   gate.classList.add('hidden');

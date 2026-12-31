@@ -118,6 +118,7 @@ async function renderThumbnails(images) {
 
   for (let i = 0; i < DECOR.length; i++) {
     const model = buildDecor(DECOR[i].id);
+    await model.userData.ready; // 立牌要等图片加载完
     model.traverse((child) => { if (child.userData.softShadow) child.visible = false; });
     scene.add(model);
     const sphere = solidBounds(model).getBoundingSphere(new THREE.Sphere());

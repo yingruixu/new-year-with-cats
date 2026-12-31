@@ -1,4 +1,4 @@
-// 彩铅手绘童话火柴：在苔石上擦亮后房间浮现，也可以收回梦里
+// 彩铅手绘童话火柴：小流星擦过火柴头点亮它，房间随火光浮现，也可以收回梦里
 const ROOM_SCALE = 0.85;
 const CSS = `
 .match-ui{position:fixed;left:50%;top:52%;transform:translate(-50%,-50%);z-index:6;width:min(350px,84vw);
@@ -6,9 +6,9 @@ const CSS = `
 .match-ui svg{width:100%;overflow:visible;animation:match-float 4.2s ease-in-out infinite;
   filter:drop-shadow(0 10px 20px rgba(0,0,0,.45)) drop-shadow(0 0 26px rgba(215,180,255,.45))}
 .match-ui .stick{transform-origin:160px 262px}
-.match-ui .flame,.match-ui .strike,.match-ui .ring,.match-ui .awake,.match-ui .glow-lit,.match-ui .ribbon{opacity:0}
+.match-ui .flame,.match-ui .strike,.match-ui .ring,.match-ui .awake,.match-ui .glow-lit,.match-ui .ribbon,.match-ui .comet{opacity:0}
 .match-ui .flame{transform-origin:160px 100px}
-.match-ui .strike{transform-origin:266px 228px}
+.match-ui .strike{transform-origin:170px 66px}
 .match-ui .ring{transform-origin:160px 80px}
 .match-ui .cap{transform-origin:160px 76px}
 .match-ui .glow-lit{transition:opacity .6s}
@@ -94,6 +94,11 @@ const ART = `
     <linearGradient id="match-ribbon" x1="0" y1="1" x2="1" y2="0">
       <stop offset="0" stop-color="#ffe08a"/><stop offset=".5" stop-color="#ffabd0"/><stop offset="1" stop-color="#a9c8ff"/>
     </linearGradient>
+    <linearGradient id="match-trail">
+      <stop offset="0" stop-color="#fff6c8" stop-opacity=".95"/>
+      <stop offset=".5" stop-color="#ffbfe0" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#b9d2ff" stop-opacity="0"/>
+    </linearGradient>
   </defs>
 
   <circle class="halo" cx="160" cy="130" r="128" fill="url(#match-halo)" opacity=".6"/>
@@ -139,20 +144,19 @@ const ART = `
       <circle cx="208" cy="100" r="8" fill="#fff6e4" stroke="#4a3d5c" stroke-width="2"/>
       <path d="M162 58l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#ffe7a6"/>
     </g>
-  </g></g>
-
-  <g class="zzz" fill="none" stroke="#e4d8ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-    <g class="rise"><path d="M104 96h10l-10 11h10"/></g>
-    <g class="rise" style="animation-delay:-2.2s"><path d="M96 80h7l-7 8h7"/></g>
   </g>
-
   <g class="flame"><g class="flicker"><g filter="url(#match-pencil)">
     ${sketch('M160 2C168 26 196 40 194 68 192 90 178 100 160 100 140 100 126 87 127 68 128 56 134 48 141 41 141 53 146 58 151 57 147 36 152 19 160 2Z', '#ff9a5c')}
     ${hatch('M186 50C198 72 190 94 168 99 184 86 190 72 186 50Z', 0.5)}
     <path d="M161 36C166 54 181 62 179 78 177 91 170 96 160 96 149 96 142 89 142 79 142 67 156 57 161 36Z" fill="#ffdf7e"/>
     <path d="M160 68q10 9 7 18-7 9-14 0-2-10 7-18Z" fill="#fffdf0"/>
     <path d="M134 70q0 14 10 21M184 66q4 8 2 16" fill="none" stroke="#fff1c4" stroke-width="2" stroke-linecap="round"/>
-  </g></g></g>
+  </g></g></g></g>
+
+  <g class="zzz" fill="none" stroke="#e4d8ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <g class="rise"><path d="M104 96h10l-10 11h10"/></g>
+    <g class="rise" style="animation-delay:-2.2s"><path d="M96 80h7l-7 8h7"/></g>
+  </g>
 
   <g fill="none" stroke="url(#match-ribbon)" stroke-width="3.2" stroke-linecap="round">
     <path class="ribbon" pathLength="1" d="M150 100C92 106 52 66 92 36 124 12 150 40 128 54 108 66 96 40 116 14"/>
@@ -161,7 +165,13 @@ const ART = `
   </g>
   <circle class="ring" cx="160" cy="80" r="58" fill="none" stroke="#ffeaf6" stroke-width="3.4" stroke-dasharray="1 13" stroke-linecap="round"/>
   <g class="strike" stroke="#fff0b5" stroke-width="3.6" stroke-linecap="round">
-    <path d="M266 210v-18M279 217l13-13M284 229h19M253 217l-10-11M279 240l12 11"/>
+    <path d="M170 46v-19M184 52l13-14M191 66h20M184 80l12 11M156 52l-12-13M149 66h-19M156 80l-11 11"/>
+  </g>
+  <g class="comet">
+    <path d="M0-8Q50-4 112 0Q50 4 0 8Z" fill="url(#match-trail)"/>
+    <circle r="18" fill="#fff3c0" opacity=".35"/>
+    <path d="M0-16C3-4 4-3 15 0 4 3 3 4 0 16-3 4-4 3-15 0-4-3-3-4 0-16Z" fill="#fff6b8" stroke="#fffdf2" stroke-width="1.6" stroke-linejoin="round"/>
+    <g opacity=".9"><circle cx="34" cy="-8" r="2.2" fill="#ffd6ec"/><circle cx="60" cy="7" r="1.8" fill="#cfe4ff"/><circle cx="86" cy="-5" r="1.4" fill="#fff2b0"/></g>
   </g>
 
   ${star(46, 96, 1.2, 0)}${star(92, 34, 0.7, 0.5, '#d9c6ff')}${star(232, 92, 1, 1)}${star(290, 140, 0.8, 0.3, '#ffc6de')}${star(30, 186, 0.7, 1.3, '#bfe0ff')}${star(226, 176, 0.6, 0.8)}${star(108, 160, 0.5, 1.7, '#ffc6de')}
@@ -169,6 +179,23 @@ const ART = `
   ${mote(132, 212, 2.2, 0)}${mote(188, 196, 1.6, 1.1)}${mote(118, 150, 1.4, 2.3)}${mote(204, 140, 2, 3.4)}${mote(176, 228, 1.4, 4)}
   ${butterfly(52, 52, 0.95, 0.4, '#c9a8ff')}${butterfly(272, 170, 0.75, 2.6, '#ffb4cf')}
 </svg>`;
+
+// 火柴的一个姿势：离地高度、倾斜、压扁拉长（支点在脚下）
+const pose = (offset, y, angle, sx = 1, sy = 1, easing = 'ease-in-out') =>
+    ({ offset, easing, transform: `translate(0px,${y}px) rotate(${angle}deg) scale(${sx},${sy})` });
+// 被撞得一歪 → 蹲下蓄力 → 蹦起落地 → 开心地摇一摇
+const HOP = [
+    pose(0, 0, 0, 1, 1, 'ease-out'),
+    pose(0.07, 0, -10, 1.03, 0.95),
+    pose(0.19, 0, 0, 1.13, 0.85, 'ease-out'),
+    pose(0.33, -36, 0, 0.92, 1.1, 'ease-in'),
+    pose(0.46, 0, 0, 1.11, 0.89, 'ease-out'),
+    pose(0.54, -8, 0, 0.98, 1.02, 'ease-in'),
+    pose(0.62, 0, 0),
+    pose(0.74, 0, -5),
+    pose(0.87, 0, 4),
+    pose(1, 0, 0),
+];
 
 export function createMatchReveal(room, onOpen, onClose) {
     const style = document.createElement('style');
@@ -240,50 +267,60 @@ export function createMatchReveal(room, onOpen, onClose) {
             { opacity: 1, strokeDasharray: '1 1', strokeDashoffset: 1 },
             { opacity: 1, strokeDasharray: '1 1', strokeDashoffset: 0, offset: 0.7 },
             { opacity: 0, strokeDasharray: '1 1', strokeDashoffset: 0 },
-        ], { duration: 1400, delay: 950 + i * 140, easing: 'ease-out' }));
+        ], { duration: 1200, delay: 900 + i * 130, easing: 'ease-out' }));
         const animations = [
             ...ribbons,
-            // 躺下来在苔石上一划，再站起来
-            play('.stick', [
-                { transform: 'translate(0px,0px) rotate(0deg)' },
-                { transform: 'translate(-92px,-4px) rotate(78deg)', offset: 0.38 },
-                { transform: 'translate(-42px,-4px) rotate(78deg)', offset: 0.58 },
-                { transform: 'translate(0px,0px) rotate(0deg)' },
-            ], { duration: 900, easing: 'ease-in-out' }),
+            // 小流星划过来，擦过火柴头飞走
+            play('.comet', [
+                { opacity: 0, transform: 'translate(350px,-36px) rotate(-30deg)' },
+                { opacity: 1, transform: 'translate(262px,14px) rotate(-30deg)', offset: 0.25 },
+                { opacity: 1, transform: 'translate(170px,66px) rotate(0deg)', offset: 0.55 },
+                { opacity: 1, transform: 'translate(90px,54px) rotate(24deg)', offset: 0.75 },
+                { opacity: 0, transform: 'translate(-6px,4px) rotate(28deg)' },
+            ], { duration: 800 }),
             play('.strike', [
                 { opacity: 0, transform: 'scale(.3)' },
-                { opacity: 1, transform: 'scale(1)' },
-                { opacity: 0, transform: 'scale(1.6)' },
-            ], { duration: 420, delay: 420 }),
-            // 睡帽被火苗顶飞
+                { opacity: 1, transform: 'scale(1)', offset: 0.35 },
+                { opacity: 0, transform: 'scale(1.7)' },
+            ], { duration: 420, delay: 430, easing: 'ease-out' }),
+            // 睡帽被撞飞，划一道弧线落下
             play('.cap', [
                 { opacity: 1, transform: 'translate(0px,0px) rotate(0deg)' },
-                { opacity: 0, transform: 'translate(-86px,-54px) rotate(-140deg)' },
-            ], { duration: 900, delay: 870, easing: 'ease-out', fill: 'forwards' }),
+                { opacity: 1, transform: 'translate(-62px,-52px) rotate(-90deg)', offset: 0.5 },
+                { opacity: 0, transform: 'translate(-112px,-6px) rotate(-190deg)' },
+            ], { duration: 850, delay: 440, easing: 'ease-out', fill: 'forwards' }),
             play('.flame', [
                 { opacity: 0, transform: 'scale(.1)' },
                 { opacity: 1, transform: 'scale(1.35)' },
-                { opacity: 1, transform: 'scale(.92)' },
+                { opacity: 1, transform: 'scale(.9)' },
                 { opacity: 1, transform: 'scale(1)' },
-            ], { duration: 700, delay: 880, fill: 'forwards' }),
+            ], { duration: 560, delay: 480, fill: 'forwards' }),
             play('.ring', [
                 { opacity: 0, transform: 'scale(.4)' },
                 { opacity: 1, transform: 'scale(1.3) rotate(20deg)', offset: 0.4 },
                 { opacity: 0, transform: 'scale(2.6) rotate(45deg)' },
-            ], { duration: 1200, delay: 900, iterations: 1 }),
+            ], { duration: 1100, delay: 500 }),
+            play('.stick', HOP, { duration: 1450, delay: 420 }),
+            // 最后火光变大，小火柴融进光里
+            play('.flame', [{ transform: 'scale(1)' }, { transform: 'scale(1.75)' }],
+                { duration: 550, delay: 1850, easing: 'ease-in', fill: 'forwards' }),
+            play('svg', [{ opacity: 1, scale: '1' }, { opacity: 0, scale: '1.15' }],
+                { duration: 450, delay: 1950, easing: 'ease-in', fill: 'forwards' }),
         ];
-        const wake = setTimeout(() => opener.classList.add('lit'), 880);
+        setTimeout(() => opener.classList.add('lit'), 480);
+        // 光晕提前从火苗处亮起来，盖住火柴和房间的交接
         setTimeout(() => {
-            clearTimeout(wake);
-            opener.classList.remove('lit');
-            room.visible = true;
-            room.scale.setScalar(ROOM_SCALE);
-            canvas()?.animate(dream, { duration: 3000, easing: 'ease-out' });
             effect('match-bloom', [
                 { opacity: 0, transform: 'scale(.1)' },
                 { opacity: 1, transform: 'scale(1.2)', offset: 0.3 },
                 { opacity: 0, transform: 'scale(3)' },
-            ], { duration: 2800, easing: 'ease-out' });
+            ], { duration: 2800, easing: 'ease-out' }).style.top = 'calc(52% - 90px)';
+        }, 1850);
+        setTimeout(() => {
+            opener.classList.remove('lit');
+            room.visible = true;
+            room.scale.setScalar(ROOM_SCALE);
+            canvas()?.animate(dream, { duration: 3000, easing: 'ease-out' });
             sparks(false);
             animations.forEach((a) => a.cancel());
             opener.disabled = false;
@@ -304,6 +341,8 @@ export function createMatchReveal(room, onOpen, onClose) {
             closer.disabled = false;
             opened = false;
             sync();
+            opener.querySelector('svg').animate(
+                [{ opacity: 0, scale: '.85' }, { opacity: 1, scale: '1' }], { duration: 600, easing: 'ease-out' });
             onClose?.();
         }, 1650);
     });
